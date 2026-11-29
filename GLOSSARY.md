@@ -18,6 +18,10 @@ _Avoid_: tab (when the tmux window is meant)
 One split region of a window, opened in a project directory.
 _Avoid_: split, screen
 
+**Pane label**:
+The name shown on the top edge of a pane, telling the owner what work that pane is for, so that a pane running a Claude Code session can be recognised without reading back through its history. The owner can give a pane its own label; without one, the topic Claude Code reports is shown, and in a plain shell pane, the directory and the running command. A label lives only as long as its pane.
+_Avoid_: pane title (Claude Code keeps overwriting that value), pane name
+
 ### Keyboard
 
 **Hyper**:
