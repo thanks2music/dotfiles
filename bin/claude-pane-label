@@ -1,0 +1,45 @@
+#!/bin/bash
+#
+# claude-pane-label: Claude Code が、自分の動いている tmux ペインに作業の名前を付ける。
+#
+#   claude-pane-label set <名前>   自動の名前 (@pane_label_auto) を付ける
+#   claude-pane-label clear        自動の名前を消す
+#
+# Pane label (GLOSSARY.md) の 2 番目の出どころになる。表示の順は dot.tmux.conf の
+# pane-border-format: 手で付けた名前 (@pane_label) → 自動の名前 → ペインタイトル → ディレクトリ名。
+# 手で付けた名前には触らない。
+#
+# Claude Code が付けるとき (set) は、全体の CLAUDE.md の指示に従う。消すとき (clear) は
+# ~/.claude/settings.json の SessionStart (startup / clear) と SessionEnd の hook が呼ぶ。
+# Claude Code の子プロセスは親の環境変数を受け継ぐので、$TMUX_PANE が Claude Code の動いている
+# ペインを指す。tmux の外 (Zed、iTerm2 の素の zsh など) では何もせずに終わる (hook を失敗させない)。
+
+set -u
+
+usage() {
+	echo "usage: claude-pane-label set <name> | clear" >&2
+	exit 2
+}
+
+[ $# -ge 1 ] || usage
+
+# tmux の外では何もしない
+if [ -z "${TMUX_PANE:-}" ] || ! command -v tmux >/dev/null 2>&1; then
+	exit 0
+fi
+
+case "$1" in
+set)
+	shift
+	[ $# -ge 1 ] || usage
+	name="$*"
+	[ -n "$name" ] || usage
+	tmux set-option -p -t "$TMUX_PANE" @pane_label_auto "$name" 2>/dev/null || true
+	;;
+clear)
+	tmux set-option -p -u -t "$TMUX_PANE" @pane_label_auto 2>/dev/null || true
+	;;
+*)
+	usage
+	;;
+esac
