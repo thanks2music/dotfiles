@@ -12,7 +12,10 @@
         "type": "current-working-dir",
         "color": "brightBlue",
         "rawValue": true,
-        "merge": true
+        "merge": true,
+        "metadata": {
+          "fishStyle": "true"
+        }
       },
       {
         "id": "16271ff8-7333-4e13-91e0-0eca626cc79d",
@@ -141,7 +144,8 @@
       {
         "id": "d427a0b1-df91-4770-bcd3-2cab01fc45b2",
         "type": "session-name",
-        "rawValue": true
+        "rawValue": true,
+        "color": "brightCyan"
       },
       {
         "id": "5d457f1b-1d17-460c-a58b-00c7968be768",
@@ -182,20 +186,33 @@
       },
       {
         "id": "f43bc224-79cb-41ed-916d-986eea86a98c",
-        "type": "version"
+        "type": "version",
+        "color": "white"
       },
       {
-        "id": "690fc14a-38e0-40c0-a582-f9b2d9f4a39a",
+        "id": "87bfef7c-d692-46c0-a39c-b28b107823cf",
         "type": "separator"
       },
       {
-        "id": "d163cd1c-184a-4c46-8bec-096e2ab86ee7",
-        "type": "custom-text",
-        "customText": "Vim Mode: "
+        "id": "8249b3f4-769d-4f14-92d4-3b770b3dd4c3",
+        "type": "session-usage"
       },
       {
-        "id": "0325835d-3c99-4049-aec2-75c09ba0de98",
-        "type": "vim-mode"
+        "id": "78de20ee-490a-40ec-9fe6-5c1a43c45743",
+        "type": "separator"
+      },
+      {
+        "id": "65d3ec07-83a0-4263-98ec-0f4517facb6a",
+        "type": "reset-timer"
+      },
+      {
+        "id": "978c8221-cef6-4ec9-8e54-66d43c632384",
+        "type": "custom-text",
+        "customText": " "
+      },
+      {
+        "id": "da459bde-e3f7-48b9-818e-ba8f34b55232",
+        "type": "block-limit-timer"
       },
       {
         "id": "33313376-b69c-4f90-86c9-499452b788db",
