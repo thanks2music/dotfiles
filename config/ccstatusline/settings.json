@@ -1,0 +1,242 @@
+{
+  "version": 4,
+  "lines": [
+    [
+      {
+        "id": "b648307b-8c4c-4aae-a2bf-5ab4f4d09ba4",
+        "type": "custom-text",
+        "customText": "📁 "
+      },
+      {
+        "id": "367bae09-440d-4d1f-abb1-8580603544fb",
+        "type": "current-working-dir",
+        "color": "brightBlue",
+        "rawValue": true,
+        "merge": true
+      },
+      {
+        "id": "16271ff8-7333-4e13-91e0-0eca626cc79d",
+        "type": "separator"
+      },
+      {
+        "id": "10a2de9d-133a-4b6b-88c3-a36563333172",
+        "type": "claude-account-email",
+        "color": "red",
+        "rawValue": true
+      },
+      {
+        "id": "b08c8c6a-f342-434e-b772-0d6d7e4a72fe",
+        "type": "flex-separator"
+      },
+      {
+        "id": "942b2a30-a6c7-465f-aee6-1b7ebe411bf8",
+        "type": "custom-text",
+        "customText": "💪 "
+      },
+      {
+        "id": "f511ff67-2c66-4b70-a03d-c69587591856",
+        "type": "model",
+        "color": "brightYellow",
+        "rawValue": true
+      }
+    ],
+    [
+      {
+        "id": "2dde9b07-5762-4cb7-a172-08e70eadaa59",
+        "type": "separator"
+      },
+      {
+        "id": "be97cb48-d980-499f-8574-bb3b2fcde0d6",
+        "type": "custom-text",
+        "customText": "📚 Context: "
+      },
+      {
+        "id": "a6032614-2ee8-4e4a-81cd-f916b7941cfd",
+        "type": "context-bar",
+        "color": "brightGreen",
+        "rawValue": true,
+        "metadata": {
+          "display": "progress-short"
+        }
+      },
+      {
+        "id": "1fb72cae-ad81-437c-8d28-6cdd9a147e1f",
+        "type": "separator"
+      },
+      {
+        "id": "ab5e66af-a5dd-4cd8-a6bf-bee6703931e4",
+        "type": "custom-text",
+        "customText": "Usable: "
+      },
+      {
+        "id": "f65879ca-3913-461f-8b74-d231bac77668",
+        "type": "context-percentage-usable",
+        "rawValue": true,
+        "metadata": {
+          "inverse": "false",
+          "display": "slider"
+        }
+      },
+      {
+        "id": "a777a55a-b74b-4d57-8ae1-f042cc484c8f",
+        "type": "separator"
+      },
+      {
+        "id": "479ae765-0c56-4afc-8c06-9579e605b5c1",
+        "type": "compaction-counter",
+        "metadata": {
+          "nerdFont": "true"
+        }
+      },
+      {
+        "id": "b9504e63-b476-45b5-80d9-0fbbc4f64221",
+        "type": "flex-separator"
+      },
+      {
+        "id": "2fb3666f-0cf3-49c0-8ac0-da2d16b0c2eb",
+        "type": "git-clean-status",
+        "color": "brightGreen",
+        "rawValue": false
+      },
+      {
+        "id": "9c8f39f4-ecb4-4402-a67e-1099825d4361",
+        "type": "custom-text",
+        "customText": " "
+      },
+      {
+        "id": "2141cc98-e7a7-46cc-8a0f-8196407a5462",
+        "type": "git-branch",
+        "color": "brightGreen",
+        "rawValue": true,
+        "metadata": {
+          "hide": "no-git"
+        }
+      },
+      {
+        "id": "a29998b9-a6c1-46f9-91c5-f1dcf67ed1d4",
+        "type": "custom-text",
+        "customText": " "
+      },
+      {
+        "id": "aa58f600-0f2b-4909-983c-a179d0041655",
+        "type": "git-changes",
+        "color": "brightBlue"
+      }
+    ],
+    [
+      {
+        "id": "a050e22c-4c39-46d2-a8c4-f14591ec765d",
+        "type": "custom-text",
+        "customText": "⏰ Started: "
+      },
+      {
+        "id": "576767c2-d1f7-4efb-9349-70788cc02645",
+        "type": "session-clock",
+        "rawValue": true
+      },
+      {
+        "id": "5f6dee79-3bfe-4053-8424-c484402925f9",
+        "type": "separator"
+      },
+      {
+        "id": "d427a0b1-df91-4770-bcd3-2cab01fc45b2",
+        "type": "session-name",
+        "rawValue": true
+      },
+      {
+        "id": "5d457f1b-1d17-460c-a58b-00c7968be768",
+        "type": "separator"
+      },
+      {
+        "id": "a78d47e8-ffc3-46e6-b3a7-e3084d05185f",
+        "type": "custom-text",
+        "customText": "📝 ID: "
+      },
+      {
+        "id": "39d1cf14-db06-42ec-8746-d411535dd8e4",
+        "type": "claude-session-id",
+        "color": "brightMagenta",
+        "rawValue": true
+      },
+      {
+        "id": "17a6b508-18d0-485c-9983-9e4bbfc364f6",
+        "type": "flex-separator"
+      },
+      {
+        "id": "1c0a5683-8594-49e0-ba51-8514bb16281e",
+        "type": "custom-text",
+        "customText": "🤔 "
+      },
+      {
+        "id": "58d07248-031e-43e9-ad70-1888967457a3",
+        "type": "thinking-effort",
+        "color": "red",
+        "rawValue": true
+      }
+    ],
+    [
+      {
+        "id": "6802bcc1-53ce-4a80-8ead-c7b8447369f2",
+        "type": "custom-text",
+        "customText": "🐠 ClaudeCode "
+      },
+      {
+        "id": "f43bc224-79cb-41ed-916d-986eea86a98c",
+        "type": "version"
+      },
+      {
+        "id": "690fc14a-38e0-40c0-a582-f9b2d9f4a39a",
+        "type": "separator"
+      },
+      {
+        "id": "d163cd1c-184a-4c46-8bec-096e2ab86ee7",
+        "type": "custom-text",
+        "customText": "Vim Mode: "
+      },
+      {
+        "id": "0325835d-3c99-4049-aec2-75c09ba0de98",
+        "type": "vim-mode"
+      },
+      {
+        "id": "33313376-b69c-4f90-86c9-499452b788db",
+        "type": "custom-text",
+        "customText": " "
+      },
+      {
+        "id": "227182a8-8dc4-4ba4-a806-ed09007309e0",
+        "type": "flex-separator"
+      },
+      {
+        "id": "ba143b87-dfdd-4899-9476-2c09e6f144d5",
+        "type": "skills",
+        "rawValue": false,
+        "metadata": {
+          "mode": "current",
+          "hide": "empty"
+        },
+        "color": "green"
+      }
+    ]
+  ],
+  "colorLevel": 2,
+  "defaultPaddingSide": "both",
+  "inheritSeparatorColors": false,
+  "globalBold": false,
+  "gitCacheTtlSeconds": 5,
+  "terminalWidthCacheTtlSeconds": 5,
+  "customCommandCacheTtlSeconds": 0,
+  "minimalistMode": false,
+  "powerline": {
+    "enabled": false,
+    "separators": [
+      ""
+    ],
+    "separatorInvertBackground": [
+      false
+    ],
+    "startCaps": [],
+    "endCaps": [],
+    "autoAlign": false,
+    "continueThemeAcrossLines": false
+  }
+}

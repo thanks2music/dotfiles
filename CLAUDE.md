@@ -120,6 +120,17 @@ interactive shells, so anything defined there never reaches a fresh non-interact
 - **tmux** - Terminal multiplexer with custom keybindings
 - **neovim** - Primary editor (aliased as `vi`, `vim`)
 
+### ccstatusline (Claude Code status line)
+- Config: `config/ccstatusline/settings.json` → `~/.config/ccstatusline/` (directory symlink)
+- The version Claude Code runs is pinned in `~/.claude/settings.json` (`statusLine.command` and the
+  `--hook` entries, managed in avengers). Open the editor with the **same** version:
+  `bunx ccstatusline@<pinned>`. A newer editor migrates the config to a schema the pinned
+  renderer does not understand (2026-12-01: v2.2.34 moved the config to schema v4 and dropped `flexMode`;
+  v2.2.27 then fell back to `full-minus-40`, leaving 40 empty columns on the right).
+- To upgrade, bump every pin and open the editor with the new version in the same change.
+  Saving from the editor also rewrites the `hooks` in `~/.claude/settings.json`; run avengers'
+  `snapshot.sh` afterwards.
+
 ## Common Commands & Workflows
 
 ### Tmux Sessions
