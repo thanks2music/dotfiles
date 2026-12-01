@@ -22,6 +22,10 @@ _Avoid_: split, screen
 The name shown on the top edge of a pane, telling the owner what work that pane is for, so that a pane running a Claude Code session can be recognised without reading back through its history. The owner can give a pane its own label, which always wins. Without one, the Claude Code session in the pane names the work itself when it starts a task or moves to another one; that automatic label is cleared when a session starts afresh or ends. Failing both, the topic Claude Code reports is shown, and in a plain shell pane, the directory and the running command. A label lives only as long as its pane.
 _Avoid_: pane title (Claude Code keeps overwriting that value), pane name
 
+**Pane border**:
+The line drawn between panes, which tells the owner where one pane ends and the next begins. The top edge of each pane carries its Pane label, so when a window is split into an upper and a lower pane, the lower pane's top edge is the only thing separating them. The border of the pane the owner is in stands out by its colour. It is not one of the horizontal rules Claude Code draws inside its own screen, and must be told apart from them at a glance.
+_Avoid_: separator, divider, split line
+
 ### Keyboard
 
 **Hyper**:
