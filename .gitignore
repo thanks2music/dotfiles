@@ -21,3 +21,6 @@ docs/review
 
 # Karabiner-Elements が自動で作る設定の履歴（config/karabiner/ は ~/.config/karabiner へディレクトリごと symlink している）
 config/karabiner/automatic_backups/
+
+# ccstatusline の設定画面が、設定の書式を上げるときに残す控え（config/ccstatusline/ は ~/.config/ccstatusline へディレクトリごと symlink している）
+config/ccstatusline/*.bak
