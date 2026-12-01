@@ -198,6 +198,11 @@
         "type": "vim-mode"
       },
       {
+        "id": "33313376-b69c-4f90-86c9-499452b788db",
+        "type": "custom-text",
+        "customText": " "
+      },
+      {
         "id": "227182a8-8dc4-4ba4-a806-ed09007309e0",
         "type": "flex-separator"
       },
@@ -206,7 +211,8 @@
         "type": "skills",
         "rawValue": false,
         "metadata": {
-          "mode": "list"
+          "mode": "current",
+          "hide": "empty"
         },
         "color": "green"
       }
