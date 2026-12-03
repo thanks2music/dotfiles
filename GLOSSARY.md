@@ -26,6 +26,10 @@ _Avoid_: pane title (Claude Code keeps overwriting that value), pane name
 The line drawn between panes, which tells the owner where one pane ends and the next begins. The top edge of each pane carries its Pane label, so when a window is split into an upper and a lower pane, the lower pane's top edge is the only thing separating them. The border of the pane the owner is in stands out by its colour. It is not one of the horizontal rules Claude Code draws inside its own screen, and must be told apart from them at a glance.
 _Avoid_: separator, divider, split line
 
+**Side panel**:
+A region that Claude Code opens at the right of its own screen, inside a single pane, to show the diff of the session's changes or a file whose path was clicked in the conversation. It takes width from the conversation but is not a pane: tmux knows nothing about it, and it is closed from Claude Code (its "← back" or ✕, or `Ctrl+x d`).
+_Avoid_: pane (for this region), sidebar, split
+
 ### Keyboard
 
 **Hyper**:
