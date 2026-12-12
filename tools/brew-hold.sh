@@ -92,20 +92,7 @@ sync() {
 			fi
 		fi
 
-		[[ $bid == - ]] && continue
-		keys=()
-		for key in "${SPARKLE_KEYS[@]}"; do
-			[[ "$(defaults read "$bid" "$key" 2> /dev/null)" == 0 ]] || keys+=("$key")
-		done
-		(( $#keys )) || continue
-		if (( dry )); then
-			print "アプリの自動更新を止める予定: $bid（${(j:, :)keys}）"
-			continue
-		fi
-		for key in "${keys[@]}"; do
-			defaults write "$bid" "$key" -bool false || { print "⚠️  defaults write $bid $key に失敗しました"; (( errors++ )); }
-		done
-		print "アプリの自動更新を止めました: $bid（${(j:, :)keys}）"
+		[[ $bid == - ]] || set_updater "$bid" off || (( errors++ ))
 	done
 
 	# 一覧に無いのに pin されているもの。一覧が正なので外す。種類を書き間違えた保留を外さないよう、名前だけで照らす。
@@ -124,10 +111,64 @@ sync() {
 		else
 			print "⚠️  brew unpin --$kind $name に失敗しました"
 			(( errors++ ))
+			continue
 		fi
+		[[ $kind == cask ]] && { restore_updater "$name" || (( errors++ )); }
 	done
 
 	(( errors == 0 && ! unreadable ))
+}
+
+# set_updater <bundle id> <off|on>: アプリ自身の自動更新（Sparkle）を止める（false を書く）か、戻す（キーを消して
+# アプリの既定に戻す）。すでにその状態のキーには触れない。--dry-run（sync の dry）では予定だけを出す。
+set_updater() {
+	local bid=$1 mode=$2 key plan done
+	local -a keys
+	for key in "${SPARKLE_KEYS[@]}"; do
+		if [[ $mode == off ]]; then
+			[[ "$(defaults read "$bid" "$key" 2> /dev/null)" == 0 ]] || keys+=("$key")
+		else
+			[[ "$(defaults read "$bid" "$key" 2> /dev/null)" == 0 ]] && keys+=("$key")
+		fi
+	done
+	(( $#keys )) || return 0
+	if [[ $mode == off ]]; then plan=止める done=止めました; else plan=戻す done=戻しました; fi
+	if (( dry )); then
+		print "アプリの自動更新を${plan}予定: $bid（${(j:, :)keys}）"
+		return 0
+	fi
+	for key in "${keys[@]}"; do
+		if [[ $mode == off ]]; then
+			defaults write "$bid" "$key" -bool false
+		else
+			defaults delete "$bid" "$key"
+		fi || {
+			print "⚠️  defaults で $bid の $key を変えられませんでした"
+			# 戻す側は、pin を外した後なので次の sync では対象にならない。手で戻す方法を出す。
+			[[ $mode == on ]] && print "   手で戻す: ${(j: && :)${(@)keys/#/defaults delete $bid }}"
+			return 1
+		}
+	done
+	print "アプリの自動更新を${done}: $bid（${(j:, :)keys}）"
+}
+
+# restore_updater <cask>: 保留をやめた cask のアプリで、止めていた自動更新を戻す。
+# キーが 0 なら保留中に止めたものとみなす（保留とは別に手で止めていた場合も戻る）。
+# 一覧から消えた行の bundle id は分からないので、cask の .app（target があればその名前）から調べる。
+# 自分で更新するアプリは brew-up でも上げないので（HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS）、戻さないと誰も更新しない。
+restore_updater() {
+	local app dir bid
+	app="$(brew info --cask --json=v2 "$1" 2> /dev/null |
+		jq -r '[.casks[0].artifacts[]? | .app? // empty | (.[1]?.target? // .[0]) | strings][0] // empty')"
+	[[ -n $app ]] || return 0
+	for dir in /Applications ~/Applications; do
+		bid="$(defaults read "$dir/${app:t}/Contents/Info" CFBundleIdentifier 2> /dev/null)" && break
+	done
+	if [[ -z $bid ]]; then
+		print "⚠️  $1 の $app が /Applications にも ~/Applications にも無いので、自動更新は戻していません"
+		return 0
+	fi
+	set_updater "$bid" on
 }
 
 case "${1:-}" in

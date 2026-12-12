@@ -44,6 +44,11 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
 `brew-up` は最初に、Homebrew・App Store・pnpm の更新するものを「今の版 → 新しい版」で一覧し（プレビュー）、
 3 つそれぞれについて y/N で確かめてから更新する。
 
+**自分で更新するアプリ**（`GLOSSARY.md` の Self-updating app。`auto_updates true` の cask。Chrome・Firefox など）は
+アプリに任せる。`brew-up` と毎日の確認は `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1` を付け、`brew outdated` と
+`brew upgrade` の対象から外す（Homebrew 7 は既定で、アプリの版が古ければこれも上げる）。プレビューには名前だけを出す。
+めったに起動しないアプリは、起動するまで古いままになる。
+
 ### 保留パッケージ（`brew-hold`）
 
 **保留パッケージ**（`GLOSSARY.md` の Held package）は、`brew-up` でも毎日の確認でも更新しない。
@@ -54,7 +59,7 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
 - `tools/brew-hold.sh sync` が Homebrew を一覧に合わせる（`brew-up` の最初と、`setup.sh` の `brew bundle` の後に実行される）。
   一覧にあるものを `brew pin` し、一覧に無いのに pin されているものを `brew unpin` する。bundle id があれば、
   アプリ自身の自動更新（Sparkle の `SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`）も止める。
-  読めない行が 1 行でもあれば警告し、その回は pin を外さない。一覧から消しても、アプリの自動更新は戻さない。
+  読めない行が 1 行でもあれば警告し、その回は pin を外さない。一覧から消すと pin を外し、止めていたアプリの自動更新も戻す（`defaults delete`。保留とは別に手で止めていた場合も戻る）。
   一覧を変えたら `brew-up` を実行する（毎日の確認は一覧も読むので、pin する前でも保留のものは上げない）
 - 保留できるのは今入っている版のまま止めることだけで、古い版は入れられない。新しい Mac では `brew bundle` が最新版を入れるので、
   ライセンスの範囲の版を手で入れ直す（`setup.sh` が警告する）
@@ -67,7 +72,8 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
 - 自動で更新するのは **formula だけ**で、電源につながっている時に限る。`terraform` はプロジェクトで版を固定しているので
   対象外（`EXCLUDE`）。`brew-up` では更新する。代わりに `brew pin` を使わないこと（pin すると `brew-up` でも更新されない。
   pin は保留パッケージ専用で、`brew-up` は `brew-hold` に無い pin を外す）
-- それ以外（cask、`mas outdated`、`pnpm outdated -g`、asdf の同じ系列の新しい版）は通知だけ。通知先は macOS の通知センター、
+- それ以外（cask、`mas outdated`、`pnpm outdated -g`、asdf の同じ系列の新しい版）は通知だけ（自分で更新するアプリと
+  保留パッケージは数えない）。通知先は macOS の通知センター、
   Todoist の「Private 🎧」のタスク 1 件（`~/.airc.local` に `TODOIST_API_TOKEN` が必要）、`.zshrc` が
   `~/.cache/brew-update-check/motd` から表示する 1 行
 - ログ: `~/Library/Logs/brew-update-check/`。すぐ実行する:

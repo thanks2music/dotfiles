@@ -13,6 +13,7 @@
 #   保留パッケージ（リポジトリ直下の brew-hold。例: ライセンスが特定の版までの TablePlus）は更新しない。
 #   最初に tools/brew-hold.sh sync で一覧どおりに brew pin / unpin し、アプリ自身の自動更新も止める。
 #   プレビューには、保留しているものを理由付きで出す。
+#   アプリが自分で更新する cask（auto_updates true。ブラウザなど）も更新せず、プレビューに名前だけを出す。
 #
 #   NOTE: Zed の中からではなく、iTerm2 などから実行する。
 #         - cask を更新すると、Homebrew は起動中のアプリ（Zed・Docker など）を終了させる。
@@ -60,6 +61,9 @@ fi
 step 'brew update'
 brew update || exit 1
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1   # 直前に brew update 済み
+# アプリが自分で更新する cask（auto_updates true。ブラウザなど）は Homebrew では上げず、アプリに任せる。
+# Homebrew 7 は既定で、アプリの版が古ければこれも上げる。この変数で brew outdated と brew upgrade の対象から外れる。
+export HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1
 
 # ---------------------------------------------------------------- 保留パッケージ
 hold_tool="${0:A:h:h}/tools/brew-hold.sh"
@@ -79,9 +83,11 @@ done
 
 # ---------------------------------------------------------------- 更新するものを集める
 # 取得に失敗しても、App Store と pnpm の確認は続ける（Homebrew は更新しない）。
+outdated_ok=1
 if ! outdated_json="$(brew outdated --json=v2)"; then
 	print '⚠️  brew outdated に失敗しました（Homebrew は更新しません）'
 	outdated_json='{"formulae": [], "casks": []}'
+	outdated_ok=0
 fi
 
 # outdated_pairs <formulae|casks>: pin していないものの名前と「名前 今の版 → 新しい版」を交互に出す
@@ -108,6 +114,15 @@ casks=() cask_lines=()
 for name line in ${(f)"$(outdated_pairs casks)"}; do
 	(( ${held[(Ie)${name##*/}]} )) && continue
 	casks+=("$name") cask_lines+=("$line")
+done
+
+# 参考: アプリが自分で更新するので外した cask。変数を外して取り直し、上で集めたもの・pin・保留を除く。
+# 上の brew outdated が失敗した時は、通常の cask まで混ざるので出さない。
+self_updating=()
+(( outdated_ok )) && for name in ${(f)"$(env -u HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS brew outdated --cask --json=v2 2> /dev/null |
+		jq -r '.casks[]? | select(.pinned | not) | .name' 2> /dev/null)"}; do
+	(( ${casks[(Ie)$name]} || ${held[(Ie)${name##*/}]} )) && continue
+	self_updating+=("$name")
 done
 
 mas_lines=()
@@ -137,6 +152,7 @@ else
 	print '更新はありません'
 fi
 section '保留（更新しない）' '' "${held_lines[@]}"
+section 'アプリが自分で更新する' 'brew-up では更新しない' "${self_updating[@]}"
 section '更新できない formula' 'Homebrew が無効にしたもの' "${disabled[@]}"
 
 if (( dry_run )); then

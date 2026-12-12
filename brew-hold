@@ -10,8 +10,8 @@
 #   - 理由は brew-up のプレビューに出る。公開リポジトリなので、公開してよい範囲で書く。
 #   - 足した・消したら brew-up（または zsh tools/brew-hold.sh sync）を実行して pin とアプリの設定を合わせる。
 #     brew-update-check は pin に加えてこの一覧の名前も見るので、合わせる前でも毎日の自動更新では上がらない。
-#     消しても、止めたアプリの自動更新は戻さない（戻すなら defaults delete <bundle id> SUEnableAutomaticChecks、
-#     SUAutomaticallyUpdate も同様）。
+#     消すと、pin を外し、止めていたアプリの自動更新も戻す（SUEnableAutomaticChecks・SUAutomaticallyUpdate を
+#     defaults delete する。bundle id は cask の .app から調べる。保留とは別に手で止めていた場合も戻る）。
 #   - 保留できるのは「今入っている版のまま止める」ことだけで、古い版を入れることはできない。新しい Mac では
 #     brew bundle が最新版を入れるので、ライセンスの範囲の版を手で入れ直す（setup.sh が警告を出す）。
 

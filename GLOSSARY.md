@@ -53,3 +53,7 @@ _Avoid_: brew-up (that is the command, not the activity)
 **Held package**:
 A package the owner keeps at the version installed on purpose, usually because a paid licence covers only versions up to a certain one (TablePlus, for example). Neither the manual update nor the daily check upgrades it, the app's own updater is switched off, and the daily check does not count it as waiting. A package that is only left out of the daily check, so that it moves together with projects (terraform), is not held: the manual update still upgrades it.
 _Avoid_: pinned package (pinning is how Homebrew is told; holding is the owner's intent, and it also covers the app's own updater), excluded package, frozen
+
+**Self-updating app**:
+An app that updates itself (browsers such as Chrome and Firefox, for example). The manual update and the daily check leave it to the app and do not count it as waiting; the preview only lists its name. Unlike a held package, it does move to new versions: the app does it, not the manual update.
+_Avoid_: auto-updating cask (that is Homebrew's flag for it), held package

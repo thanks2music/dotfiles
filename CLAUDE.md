@@ -44,6 +44,11 @@ brew-up -n     # --dry-run: brew update and the preview only, changes nothing
 `brew-up` first prints a preview of everything it would upgrade (old → new version) for Homebrew,
 the App Store and pnpm, then asks y/N for each of the three before upgrading anything.
 
+A **self-updating app** (see `GLOSSARY.md`; a cask with `auto_updates true`, such as Chrome or Firefox) is left
+to the app: `brew-up` and the daily check set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1`, which takes it out of
+`brew outdated` and `brew upgrade` (Homebrew 7 otherwise upgrades it when the app is older than the cask).
+The preview lists only its name. An app that is rarely opened stays old until it is opened.
+
 ### Held packages (`brew-hold`)
 
 A **held package** (see `GLOSSARY.md`) is never upgraded, by `brew-up` or by the daily check:
@@ -54,8 +59,9 @@ for example TablePlus, whose paid licence covers only versions up to 26.x.
 - `tools/brew-hold.sh sync` makes Homebrew match the list (run by `brew-up` first and by `setup.sh` after
   `brew bundle`): it `brew pin`s what is listed, `brew unpin`s anything pinned that is not, and with a
   bundle id also turns off the app's own Sparkle updater (`SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`).
-  If any line cannot be read, it warns and unpins nothing that run. Removing a package from the list does not
-  turn its app's updater back on. Run `brew-up` after editing the list (the daily check also reads the list,
+  If any line cannot be read, it warns and unpins nothing that run. Removing a cask from the list unpins it
+  and turns its app's updater back on (`defaults delete`; the bundle id is read from the cask's `.app`.
+  This also undoes an updater the owner had turned off by hand). Run `brew-up` after editing the list (the daily check also reads the list,
   so it skips a held package even before it is pinned).
 - Holding keeps the version installed; it cannot install an older one. On a new Mac `brew bundle` installs
   the latest, so reinstall the licensed version by hand (`setup.sh` warns).
@@ -69,8 +75,8 @@ for example TablePlus, whose paid licence covers only versions up to 26.x.
   because projects pin it; `brew-up` still upgrades it. Do not `brew pin` instead — pinning
   also blocks `brew-up`, and pins belong to held packages (`brew-up` removes pins not in `brew-hold`).
 - Everything else (casks, `mas outdated`, `pnpm outdated -g`, same-series asdf releases) is
-  only reported, via macOS notification, one Todoist task in "Private 🎧" (needs
-  `TODOIST_API_TOKEN` in `~/.airc.local`), and a line printed by `.zshrc` from
+  only reported (self-updating apps and held packages are not counted), via macOS notification,
+  one Todoist task in "Private 🎧" (needs `TODOIST_API_TOKEN` in `~/.airc.local`), and a line printed by `.zshrc` from
   `~/.cache/brew-update-check/motd`.
 - Logs: `~/Library/Logs/brew-update-check/`. Run now:
   `launchctl kickstart gui/$(id -u)/com.thanks2music.brew-update-check` (no `-k`: it would kill a run in progress)
