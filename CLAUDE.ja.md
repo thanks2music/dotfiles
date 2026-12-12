@@ -53,7 +53,9 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
   理由はプレビューに出る。公開リポジトリなので、公開してよい範囲で書く
 - `tools/brew-hold.sh sync` が Homebrew を一覧に合わせる（`brew-up` の最初と、`setup.sh` の `brew bundle` の後に実行される）。
   一覧にあるものを `brew pin` し、一覧に無いのに pin されているものを `brew unpin` する。bundle id があれば、
-  アプリ自身の自動更新（Sparkle の `SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`）も止める
+  アプリ自身の自動更新（Sparkle の `SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`）も止める。
+  読めない行が 1 行でもあれば警告し、その回は pin を外さない。一覧から消しても、アプリの自動更新は戻さない。
+  一覧を変えたら `brew-up` を実行する（formula は pin されるまで、毎日の確認が自動更新しうる）
 - 保留できるのは今入っている版のまま止めることだけで、古い版は入れられない。新しい Mac では `brew bundle` が最新版を入れるので、
   ライセンスの範囲の版を手で入れ直す（`setup.sh` が警告する）
 
