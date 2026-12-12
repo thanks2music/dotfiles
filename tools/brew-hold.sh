@@ -53,13 +53,13 @@ list() {
 
 sync() {
 	local dry=0 errors=0 unreadable=0 e kind name bid reason key
-	local -a entries inst_f inst_c pin_f pin_c held inst pins keys stale
+	local -a entries inst_f inst_c pin_f pin_c held inst pins keys stale   # stale は「種類:名前」
 	[[ ${1:-} == --dry-run ]] && dry=1
 
 	entries=(${(f)"$(list)"})
 	case $? in
 		0) ;;
-		3) unreadable=1 errors=1 ;;
+		3) unreadable=1 ;;
 		*) return 1 ;;
 	esac
 	export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1
@@ -109,13 +109,14 @@ sync() {
 	done
 
 	# 一覧に無いのに pin されているもの。一覧が正なので外す。種類を書き間違えた保留を外さないよう、名前だけで照らす。
-	for name in "${pin_f[@]}"; do (( ${held[(Ie)$name]} )) || stale+=(formula "$name"); done
-	for name in "${pin_c[@]}"; do (( ${held[(Ie)$name]} )) || stale+=(cask "$name"); done
+	for name in "${pin_f[@]}"; do (( ${held[(Ie)$name]} )) || stale+=("formula:$name"); done
+	for name in "${pin_c[@]}"; do (( ${held[(Ie)$name]} )) || stale+=("cask:$name"); done
 	if (( unreadable && $#stale )); then
-		print "⚠️  brew-hold に読めない行があるので、pin は外しません（一覧に無い pin: ${(j:, :)${(@)stale:#(formula|cask)}}）"
+		print "⚠️  brew-hold に読めない行があるので、pin は外しません（一覧に無い pin: ${(j:, :)stale[@]#*:}）"
 		stale=()
 	fi
-	for kind name in "${stale[@]}"; do
+	for e in "${stale[@]}"; do
+		kind=${e%%:*} name=${e#*:}
 		if (( dry )); then
 			print "pin を外す予定: $name（brew-hold に無いため）"
 		elif brew unpin "--$kind" "$name"; then
@@ -126,7 +127,7 @@ sync() {
 		fi
 	done
 
-	(( errors == 0 ))
+	(( errors == 0 && ! unreadable ))
 }
 
 case "${1:-}" in

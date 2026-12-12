@@ -8,9 +8,10 @@
 #   - bundle id を書くと、アプリ自身の自動更新（Sparkle の自動確認と自動インストール）も defaults write で止める。
 #     調べ方: osascript -e 'id of app "<アプリ名>"'
 #   - 理由は brew-up のプレビューに出る。公開リポジトリなので、公開してよい範囲で書く。
-#   - 足した・消したら brew-up（または zsh tools/brew-hold.sh sync）を実行する。pin されるまでは、
-#     毎日 12:00 の自動更新が formula を上げることがある。消しても、止めたアプリの自動更新は戻さない
-#     （戻すなら defaults delete <bundle id> SUEnableAutomaticChecks、SUAutomaticallyUpdate も同様）。
+#   - 足した・消したら brew-up（または zsh tools/brew-hold.sh sync）を実行して pin とアプリの設定を合わせる。
+#     brew-update-check は pin に加えてこの一覧の名前も見るので、合わせる前でも毎日の自動更新では上がらない。
+#     消しても、止めたアプリの自動更新は戻さない（戻すなら defaults delete <bundle id> SUEnableAutomaticChecks、
+#     SUAutomaticallyUpdate も同様）。
 #   - 保留できるのは「今入っている版のまま止める」ことだけで、古い版を入れることはできない。新しい Mac では
 #     brew bundle が最新版を入れるので、ライセンスの範囲の版を手で入れ直す（setup.sh が警告を出す）。
 

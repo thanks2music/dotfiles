@@ -25,7 +25,8 @@ set -u
 setopt pipefail
 
 dry_run=0
-case "$*" in
+(( $# <= 1 )) || set -- --usage
+case "${1:-}" in
 	-n | --dry-run) dry_run=1 ;;
 	'') ;;
 	*) print -u2 'usage: brew-up [-n | --dry-run]'; exit 2 ;;
@@ -63,11 +64,9 @@ export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1   # 直前に brew upda
 # ---------------------------------------------------------------- 保留パッケージ
 hold_tool="${0:A:h:h}/tools/brew-hold.sh"
 step '保留パッケージ（brew-hold）の反映'
-if (( dry_run )); then
-	zsh "$hold_tool" sync --dry-run
-else
-	zsh "$hold_tool" sync
-fi || print '⚠️  保留パッケージの反映の一部が失敗しました（保留しているものは、このあと名前で更新の対象から外します）'
+sync_args=()
+(( dry_run )) && sync_args=(--dry-run)
+zsh "$hold_tool" sync "${sync_args[@]}" || print '⚠️  保留パッケージの反映の一部が失敗しました（保留しているものは、このあと名前で更新の対象から外します）'
 
 # --dry-run では pin していないので、pin だけでなく一覧の名前でも外す。
 # brew outdated は tap の formula を完全名（hashicorp/tap/terraform）で出すので、最後の / より後で照らす。
@@ -85,26 +84,28 @@ if ! outdated_json="$(brew outdated --json=v2)"; then
 	outdated_json='{"formulae": [], "casks": []}'
 fi
 
+# outdated_pairs <formulae|casks>: pin していないものの名前と「名前 今の版 → 新しい版」を交互に出す
+outdated_pairs() {
+	jq -r --arg k "$1" '.[$k][] | select(.pinned | not) |
+		.name, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json"
+}
+
 # Homebrew が無効にした formula（例: icu4c@77）は更新できず、混ざるとエラーになって「一部が失敗」と表示される。
 # そのため formula は、無効なものと保留しているものを除いて名前を明示して更新し、cask は別に更新する。
-formulae=() formula_lines=()
-for name line in ${(f)"$(jq -r '.formulae[] | select(.pinned | not) |
-		.name, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"}; do
-	(( ${held[(Ie)${name##*/}]} )) && continue
-	formulae+=("$name") formula_lines+=("$line")
-done
+candidates=(${(f)"$(jq -r '.formulae[] | select(.pinned | not) | .name' <<< "$outdated_json")"})
 disabled=()
-if (( $#formulae )); then
-	disabled=(${(f)"$(brew info --formula --json=v2 "${formulae[@]}" | jq -r '.formulae[] | select(.disabled) | .full_name')"})
+if (( $#candidates )); then
+	disabled=(${(f)"$(brew info --formula --json=v2 "${candidates[@]}" | jq -r '.formulae[] | select(.disabled) | .full_name')"})
 fi
-for name in "${disabled[@]}"; do
-	i=${formulae[(Ie)$name]}
-	(( i )) && formulae[i]=() formula_lines[i]=()
+
+formulae=() formula_lines=()
+for name line in ${(f)"$(outdated_pairs formulae)"}; do
+	(( ${held[(Ie)${name##*/}]} || ${disabled[(Ie)$name]} )) && continue
+	formulae+=("$name") formula_lines+=("$line")
 done
 
 casks=() cask_lines=()
-for name line in ${(f)"$(jq -r '.casks[] | select(.pinned | not) |
-		.name, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"}; do
+for name line in ${(f)"$(outdated_pairs casks)"}; do
 	(( ${held[(Ie)${name##*/}]} )) && continue
 	casks+=("$name") cask_lines+=("$line")
 done

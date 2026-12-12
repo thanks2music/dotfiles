@@ -109,9 +109,20 @@ export HOMEBREW_NO_AUTO_UPDATE=1
 
 outdated_json="$(brew outdated --json=v2)" || errors+=('brew outdated')
 
-# 更新できない formula。Homebrew が無効にしたもの（例: icu4c@77）と pin したもの。
+# 保留パッケージ（リポジトリ直下の brew-hold）の名前。pin は brew-up が一覧に合わせるが、一覧を変えてから
+# brew-up を実行するまでは食い違うので、pin だけでなく名前でも外す。tap の formula は完全名で出るので / の後で照らす。
+held=()
+for e in ${(f)"$(zsh "${0:A:h:h}/tools/brew-hold.sh" list 2> /dev/null)"}; do
+	IFS=$'\t' read -r _ name _ <<< "$e"
+	held+=("$name")
+done
+
+# 更新できない formula。Homebrew が無効にしたもの（例: icu4c@77）、pin したもの、保留しているもの。
 blocked=(${(f)"$(jq -r '.formulae[]? | select(.pinned) | .name' <<< "$outdated_json")"})
-outdated_names=(${(f)"$(jq -r '.formulae[]? | select(.pinned | not) | .name' <<< "$outdated_json")"})
+outdated_names=()
+for name in ${(f)"$(jq -r '.formulae[]? | select(.pinned | not) | .name' <<< "$outdated_json")"}; do
+	if (( ${held[(Ie)${name##*/}]} )); then blocked+=("$name"); else outdated_names+=("$name"); fi
+done
 if (( $#outdated_names )); then
 	blocked+=(${(f)"$(brew info --formula --json=v2 "${outdated_names[@]}" | jq -r '.formulae[] | select(.disabled) | .full_name')"})
 fi
@@ -146,9 +157,11 @@ for name line in ${(f)"$(jq -r '.formulae[]? | .name, "\(.name) \(.installed_ver
 	(( ${EXCLUDE[(Ie)${name##*/}]} )) && line+='（自動更新の対象外）'
 	formula_lines+=("$line")
 done
-cask_lines=(${(f)"$(jq -r '.casks[]? | select(.pinned | not) | "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"})
-# pin した cask は保留パッケージ（brew-hold）なので、brew-up でも更新しない。件数に含めると Todoist のタスクが完了にならない。
-pinned_casks=(${(f)"$(jq -r '.casks[]? | select(.pinned) | .name' <<< "$outdated_json")"})
+# pin した cask と保留している cask は、brew-up でも更新しない。件数に含めると Todoist のタスクが完了にならない。
+cask_lines=() held_casks=()
+for name pinned line in ${(f)"$(jq -r '.casks[]? | .name, .pinned, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"}; do
+	if [[ $pinned == true ]] || (( ${held[(Ie)${name##*/}]} )); then held_casks+=("$name"); else cask_lines+=("$line"); fi
+done
 
 # 自動更新したもの = 更新を試みて、もう outdated に出てこないもの（outdated の取得に失敗した回は数えない）
 upgraded=0
@@ -216,8 +229,8 @@ summary="$STATE_DIR/summary.md"
 	section 'App Store — brew-up で更新' "${mas_lines[@]}"
 	section 'pnpm のグローバル — brew-up で更新' "${pnpm_lines[@]}"
 	section 'asdf — dot.tool-versions を書き換えて tools/asdf.sh を実行' "${asdf_lines[@]}"
-	section '参考: 更新できない formula（Homebrew が無効にしたもの・pin したもの。件数には含めない）' "${blocked[@]}"
-	section '参考: 保留している cask（brew-hold。件数には含めない）' "${pinned_casks[@]}"
+	section '参考: 更新できない formula（Homebrew が無効にしたもの・pin したもの・保留しているもの。件数には含めない）' "${blocked[@]}"
+	section '参考: 保留している cask（brew-hold・pin したもの。件数には含めない）' "${held_casks[@]}"
 	if (( upgraded )); then
 		print; print "自動で更新した formula: $upgraded 件"
 	fi
