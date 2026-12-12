@@ -142,7 +142,12 @@ set_updater() {
 			defaults write "$bid" "$key" -bool false
 		else
 			defaults delete "$bid" "$key"
-		fi || { print "⚠️  defaults で $bid の $key を変えられませんでした"; return 1; }
+		fi || {
+			print "⚠️  defaults で $bid の $key を変えられませんでした"
+			# 戻す側は、pin を外した後なので次の sync では対象にならない。手で戻す方法を出す。
+			[[ $mode == on ]] && print "   手で戻す: ${(j: && :)${keys/#/defaults delete $bid }}"
+			return 1
+		}
 	done
 	print "アプリの自動更新を${done}: $bid（${(j:, :)keys}）"
 }
@@ -158,7 +163,8 @@ restore_updater() {
 	for dir in /Applications ~/Applications; do
 		bid="$(defaults read "$dir/${app:t}/Contents/Info" CFBundleIdentifier 2> /dev/null)" && break
 	done
-	[[ -n $bid ]] && set_updater "$bid" on
+	[[ -n $bid ]] || return 0
+	set_updater "$bid" on
 }
 
 case "${1:-}" in
