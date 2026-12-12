@@ -70,6 +70,7 @@ else
 fi || print '⚠️  保留パッケージの反映の一部が失敗しました（保留しているものは、このあと名前で更新の対象から外します）'
 
 # --dry-run では pin していないので、pin だけでなく一覧の名前でも外す。
+# brew outdated は tap の formula を完全名（hashicorp/tap/terraform）で出すので、最後の / より後で照らす。
 held=() held_lines=()
 for e in ${(f)"$(zsh "$hold_tool" list 2> /dev/null)"}; do
 	IFS=$'\t' read -r kind name bid reason <<< "$e"
@@ -78,14 +79,18 @@ for e in ${(f)"$(zsh "$hold_tool" list 2> /dev/null)"}; do
 done
 
 # ---------------------------------------------------------------- 更新するものを集める
-outdated_json="$(brew outdated --json=v2)" || exit 1
+# 取得に失敗しても、App Store と pnpm の確認は続ける（Homebrew は更新しない）。
+if ! outdated_json="$(brew outdated --json=v2)"; then
+	print '⚠️  brew outdated に失敗しました（Homebrew は更新しません）'
+	outdated_json='{"formulae": [], "casks": []}'
+fi
 
 # Homebrew が無効にした formula（例: icu4c@77）は更新できず、混ざるとエラーになって「一部が失敗」と表示される。
 # そのため formula は、無効なものと保留しているものを除いて名前を明示して更新し、cask は別に更新する。
 formulae=() formula_lines=()
 for name line in ${(f)"$(jq -r '.formulae[] | select(.pinned | not) |
 		.name, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"}; do
-	(( ${held[(Ie)$name]} )) && continue
+	(( ${held[(Ie)${name##*/}]} )) && continue
 	formulae+=("$name") formula_lines+=("$line")
 done
 disabled=()
@@ -100,7 +105,7 @@ done
 casks=() cask_lines=()
 for name line in ${(f)"$(jq -r '.casks[] | select(.pinned | not) |
 		.name, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"}; do
-	(( ${held[(Ie)$name]} )) && continue
+	(( ${held[(Ie)${name##*/}]} )) && continue
 	casks+=("$name") cask_lines+=("$line")
 done
 
