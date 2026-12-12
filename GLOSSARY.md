@@ -39,3 +39,17 @@ _Avoid_: Hyper key (for the Tab key itself), meh
 **Hyper + Shift**:
 Hyper with the physical left Shift added, used for the reverse direction of a Hyper action (for example page up instead of page down). The right Shift does not count.
 _Avoid_: Shift+Hyper
+
+### Package updates
+
+**Daily update check**:
+The check that runs once a day, upgrades command-line packages on its own while the Mac is on mains power, and only reports everything else (apps, App Store apps, global Node tools) to the owner.
+_Avoid_: auto update (apps also update themselves, which is a different thing)
+
+**Manual update**:
+The update the owner starts by hand after the daily check reports something. It first shows a preview of everything it would upgrade, from which version to which, then asks before each part.
+_Avoid_: brew-up (that is the command, not the activity)
+
+**Held package**:
+A package the owner keeps at the version installed on purpose, usually because a paid licence covers only versions up to a certain one (TablePlus, for example). Neither the manual update nor the daily check upgrades it, the app's own updater is switched off, and the daily check does not count it as waiting. A package that is only left out of the daily check, so that it moves together with projects (terraform), is not held: the manual update still upgrades it.
+_Avoid_: pinned package (pinning is how Homebrew is told; holding is the owner's intent, and it also covers the app's own updater), excluded package, frozen

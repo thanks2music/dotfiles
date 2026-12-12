@@ -38,7 +38,26 @@ brew bundle install --file=~/dotfiles/Brewfile.mas        # Mac App Store のア
 
 # 手でまとめて更新する（Homebrew の formula と cask、App Store、pnpm のグローバル）
 brew-up        # Zed ではなく iTerm2 から実行する。cask の更新で起動中のアプリ（Zed・Docker）が終了するため
+brew-up -n     # --dry-run: brew update とプレビューだけを行い、何も変えない
 ```
+
+`brew-up` は最初に、Homebrew・App Store・pnpm の更新するものを「今の版 → 新しい版」で一覧し（プレビュー）、
+3 つそれぞれについて y/N で確かめてから更新する。
+
+### 保留パッケージ（`brew-hold`）
+
+**保留パッケージ**（`GLOSSARY.md` の Held package）は、`brew-up` でも毎日の確認でも更新しない。
+例: 購入済みのライセンスが 26.x までの TablePlus。
+
+- リポジトリ直下の `brew-hold` に `<formula|cask> <名前> [<bundle id>]  # 理由` と書く。
+  理由はプレビューに出る。公開リポジトリなので、公開してよい範囲で書く
+- `tools/brew-hold.sh sync` が Homebrew を一覧に合わせる（`brew-up` の最初と、`setup.sh` の `brew bundle` の後に実行される）。
+  一覧にあるものを `brew pin` し、一覧に無いのに pin されているものを `brew unpin` する。bundle id があれば、
+  アプリ自身の自動更新（Sparkle の `SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`）も止める。
+  読めない行が 1 行でもあれば警告し、その回は pin を外さない。一覧から消しても、アプリの自動更新は戻さない。
+  一覧を変えたら `brew-up` を実行する（毎日の確認は一覧も読むので、pin する前でも保留のものは上げない）
+- 保留できるのは今入っている版のまま止めることだけで、古い版は入れられない。新しい Mac では `brew bundle` が最新版を入れるので、
+  ライセンスの範囲の版を手で入れ直す（`setup.sh` が警告する）
 
 ### 更新の確認（LaunchAgent）
 
@@ -46,7 +65,8 @@ brew-up        # Zed ではなく iTerm2 から実行する。cask の更新で�
 （`setup.sh` の `phase_launchd` が `~/Library/LaunchAgents` に生成して読み込む）。
 
 - 自動で更新するのは **formula だけ**で、電源につながっている時に限る。`terraform` はプロジェクトで版を固定しているので
-  対象外（`EXCLUDE`）。`brew-up` では更新する。代わりに `brew pin` を使わないこと（pin すると `brew-up` でも更新されない）
+  対象外（`EXCLUDE`）。`brew-up` では更新する。代わりに `brew pin` を使わないこと（pin すると `brew-up` でも更新されない。
+  pin は保留パッケージ専用で、`brew-up` は `brew-hold` に無い pin を外す）
 - それ以外（cask、`mas outdated`、`pnpm outdated -g`、asdf の同じ系列の新しい版）は通知だけ。通知先は macOS の通知センター、
   Todoist の「Private 🎧」のタスク 1 件（`~/.airc.local` に `TODOIST_API_TOKEN` が必要）、`.zshrc` が
   `~/.cache/brew-update-check/motd` から表示する 1 行
@@ -61,6 +81,7 @@ brew-up        # Zed ではなく iTerm2 から実行する。cask の更新で�
 - `bin/` → `~/bin`にシンボリックリンクされる実行スクリプト
 - `config/` → `~/.config`にシンボリックリンクされる設定ファイル
 - `tools/` → 手で、または git から実行する補助スクリプト（`~/bin` にはリンクしない）
+- `brew-hold` → `brew-up` と毎日の確認で更新しない保留パッケージの一覧（上記を参照）
 - `launchd/` → LaunchAgent のテンプレート（`__HOME__` を置き換える）。`setup.sh` が `~/Library/LaunchAgents` に
   生成して読み込む（plist には絶対パスが必要なので、symlink ではなく生成する）
 - `.gitattributes` → `config/zed/settings.json` に git の clean フィルタを割り当てる

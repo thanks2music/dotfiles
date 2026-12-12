@@ -2,11 +2,17 @@
 #
 # brew-up — Homebrew（formula と cask）・App Store・pnpm のグローバルを、手でまとめて更新する
 #
-#   使い方: brew-up
+#   使い方:
+#     brew-up            # 更新するものを版付きで一覧し（プレビュー）、Homebrew・App Store・pnpm の順に確かめてから更新する
+#     brew-up --dry-run  # brew update とプレビューだけを行い、何も更新せずに終わる（-n でもよい）
 #
 #   毎日 12:00 に launchd が実行する brew-update-check は、formula だけを自動で更新し、
 #   残りを通知（通知センター・Todoist・ターミナル起動時の 1 行）する。通知が来たらこれを実行する。
 #   最後に brew-update-check --no-upgrade を呼ぶので、Todoist のタスクと motd もその場で更新される。
+#
+#   保留パッケージ（リポジトリ直下の brew-hold。例: ライセンスが特定の版までの TablePlus）は更新しない。
+#   最初に tools/brew-hold.sh sync で一覧どおりに brew pin / unpin し、アプリ自身の自動更新も止める。
+#   プレビューには、保留しているものを理由付きで出す。
 #
 #   NOTE: Zed の中からではなく、iTerm2 などから実行する。
 #         - cask を更新すると、Homebrew は起動中のアプリ（Zed・Docker など）を終了させる。
@@ -17,6 +23,14 @@
 #   最後に表示される一覧を見て dot.tool-versions を書き換え、bash ~/dotfiles/tools/asdf.sh を実行する。
 set -u
 setopt pipefail
+
+dry_run=0
+(( $# <= 1 )) || set -- --usage
+case "${1:-}" in
+	-n | --dry-run) dry_run=1 ;;
+	'') ;;
+	*) print -u2 'usage: brew-up [-n | --dry-run]'; exit 2 ;;
+esac
 
 # 親プロセスをたどり、Zed にたどり着くかで判定する（Zed の端末は Zed.app の子孫になる）。
 under_zed() {
@@ -30,40 +44,116 @@ under_zed() {
 }
 
 step() { print -P "%F{cyan}==> $*%f"; }
+ask() { read -q "?$1 [y/N] "; local rc=$?; print; return $rc; }
+# section <見出し> <添え書き> <行...>
+section() {
+	local title=$1 note=$2; shift 2
+	(( $# )) || return 0
+	print -r -- "$title（$# 件）${note:+ — $note}"; printf '  %s\n' "$@"
+}
 
-if under_zed; then
+if (( ! dry_run )) && under_zed; then
 	print '⚠️  Zed の中で実行しています。cask を更新すると、Zed や Docker が終了することがあります。'
-	read -q '?続けますか? [y/N] '; print
-	[[ $REPLY == y ]] || exit 1
+	ask '続けますか?' || exit 1
 fi
 
 step 'brew update'
 brew update || exit 1
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1   # 直前に brew update 済み
+
+# ---------------------------------------------------------------- 保留パッケージ
+hold_tool="${0:A:h:h}/tools/brew-hold.sh"
+step '保留パッケージ（brew-hold）の反映'
+sync_args=()
+(( dry_run )) && sync_args=(--dry-run)
+zsh "$hold_tool" sync "${sync_args[@]}" || print '⚠️  保留パッケージの反映の一部が失敗しました（保留しているものは、このあと名前で更新の対象から外します）'
+
+# --dry-run では pin していないので、pin だけでなく一覧の名前でも外す。
+# brew outdated は tap の formula を完全名（hashicorp/tap/terraform）で出すので、最後の / より後で照らす。
+held=() held_lines=()
+for e in ${(f)"$(zsh "$hold_tool" list 2> /dev/null)"}; do
+	IFS=$'\t' read -r kind name bid reason <<< "$e"
+	held+=("$name")
+	held_lines+=("$name${reason:+ — $reason}")
+done
+
+# ---------------------------------------------------------------- 更新するものを集める
+# 取得に失敗しても、App Store と pnpm の確認は続ける（Homebrew は更新しない）。
+if ! outdated_json="$(brew outdated --json=v2)"; then
+	print '⚠️  brew outdated に失敗しました（Homebrew は更新しません）'
+	outdated_json='{"formulae": [], "casks": []}'
+fi
+
+# outdated_pairs <formulae|casks>: pin していないものの名前と「名前 今の版 → 新しい版」を交互に出す
+outdated_pairs() {
+	jq -r --arg k "$1" '.[$k][] | select(.pinned | not) |
+		.name, "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json"
+}
 
 # Homebrew が無効にした formula（例: icu4c@77）は更新できず、混ざるとエラーになって「一部が失敗」と表示される。
-# そのため formula は、無効なものを除いて名前を明示して更新し、cask は別に更新する。
-export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1   # 直前に brew update 済み
-outdated=(${(f)"$(brew outdated --formula --json=v2 | jq -r '.formulae[] | select(.pinned | not) | .name')"})
+# そのため formula は、無効なものと保留しているものを除いて名前を明示して更新し、cask は別に更新する。
+candidates=(${(f)"$(jq -r '.formulae[] | select(.pinned | not) | .name' <<< "$outdated_json")"})
 disabled=()
-if (( $#outdated )); then
-	disabled=(${(f)"$(brew info --formula --json=v2 "${outdated[@]}" | jq -r '.formulae[] | select(.disabled) | .full_name')"})
+if (( $#candidates )); then
+	disabled=(${(f)"$(brew info --formula --json=v2 "${candidates[@]}" | jq -r '.formulae[] | select(.disabled) | .full_name')"})
 fi
-formulae=(${outdated:|disabled})
-(( $#disabled )) && print "更新できない formula（Homebrew が無効にしたもの）を除外: ${disabled[*]}"
-casks=(${(f)"$(brew outdated --cask --json=v2 | jq -r '.casks[].name')"})
 
-# 一覧と確認は、ロックを取る前に済ませる。確認の [y/N] で止まっている間、12:00 の自動実行を塞がないため。
-# 確認のあとは --yes で更新する（Homebrew の ask モードで同じことを 2 回聞かない）。
-if (( $#formulae + $#casks )); then
-	(( $#formulae )) && print "formula（${#formulae} 件）: ${formulae[*]}"
-	(( $#casks ))    && print "cask（${#casks} 件。起動中のアプリは終了・再起動される）: ${casks[*]}"
-	read -q '?Homebrew の更新を実行しますか? [y/N] '; print
+formulae=() formula_lines=()
+for name line in ${(f)"$(outdated_pairs formulae)"}; do
+	(( ${held[(Ie)${name##*/}]} || ${disabled[(Ie)$name]} )) && continue
+	formulae+=("$name") formula_lines+=("$line")
+done
+
+casks=() cask_lines=()
+for name line in ${(f)"$(outdated_pairs casks)"}; do
+	(( ${held[(Ie)${name##*/}]} )) && continue
+	casks+=("$name") cask_lines+=("$line")
+done
+
+mas_lines=()
+if (( $+commands[mas] )); then
+	if mas_text="$(MAS_NO_AUTO_INDEX=1 mas outdated --json 2> /dev/null | jq -r '"\(.name) \(.version) → \(.newVersion)"')"; then
+		mas_lines=(${(f)mas_text})
+	else
+		print '⚠️  App Store の更新を確かめられませんでした（App Store は更新しません）'
+	fi
+fi
+
+pnpm_lines=()
+if (( $+commands[pnpm] )); then
+	# pnpm outdated は更新があると終了コード 1 を返すので、終了コードでは判定しない。
+	pnpm_lines=(${(f)"$(pnpm outdated -g --format json 2> /dev/null |
+		jq -r 'to_entries[]? | "\(.key) \(.value.current) → \(.value.latest)"' 2> /dev/null)"})
+fi
+
+# ---------------------------------------------------------------- プレビュー
+step '更新するもの（プレビュー）'
+if (( $#formula_lines + $#cask_lines + $#mas_lines + $#pnpm_lines )); then
+	section 'formula' '' "${formula_lines[@]}"
+	section 'cask' '起動中のアプリは終了・再起動される' "${cask_lines[@]}"
+	section 'App Store' 'sudo のパスワードを求められる' "${mas_lines[@]}"
+	section 'pnpm のグローバル' 'メジャー更新を含む最新版にする' "${pnpm_lines[@]}"
 else
-	print 'Homebrew の更新はありません'
-	REPLY=n
+	print '更新はありません'
+fi
+section '保留（更新しない）' '' "${held_lines[@]}"
+section '更新できない formula' 'Homebrew が無効にしたもの' "${disabled[@]}"
+
+if (( dry_run )); then
+	print; print -r -- '--dry-run なので、何も更新せずに終わります'
+	exit 0
 fi
 
-if [[ $REPLY == y ]]; then
+# 確認は、ロックを取る前にまとめて済ませる。確認の [y/N] で止まっている間、12:00 の自動実行を塞がないため。
+# 確認のあとは --yes で更新する（Homebrew の ask モードで同じことを 2 回聞かない）。
+print
+do_brew=0 do_mas=0 do_pnpm=0
+(( $#formulae + $#casks )) && ask 'Homebrew（formula と cask）を更新しますか?' && do_brew=1
+(( $#mas_lines )) && ask 'App Store のアプリを更新しますか?' && do_mas=1
+(( $#pnpm_lines )) && ask 'pnpm のグローバルを更新しますか?' && do_pnpm=1
+
+# ---------------------------------------------------------------- 更新
+if (( do_brew )); then
 	# 12:00 の brew-update-check（formula の自動更新）と同時に brew を動かさないよう、同じロックを取る。
 	# NOTE: zsystem flock は fcntl のロックなので、`print -u` やロックファイルへのリダイレクトで外れる（zshmodules(1)）。
 	#       ロックを持っている間は `print -u` を使わない。
@@ -92,27 +182,15 @@ if [[ $REPLY == y ]]; then
 	zsystem flock -u $lock_fd
 fi
 
-if command -v mas > /dev/null; then
+if (( do_mas )); then
 	step 'App Store（sudo mas upgrade）'
-	if [[ -n "$(MAS_NO_AUTO_INDEX=1 mas outdated 2> /dev/null)" ]]; then
-		# sudo は環境変数を引き継がないので、env で MAS_NO_AUTO_INDEX を渡す（Spotlight の警告が大量に出るのを止める）。
-		sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
-	else
-		print '更新はありません'
-	fi
+	# sudo は環境変数を引き継がないので、env で MAS_NO_AUTO_INDEX を渡す（Spotlight の警告が大量に出るのを止める）。
+	sudo env MAS_NO_AUTO_INDEX=1 mas upgrade
 fi
 
-if command -v pnpm > /dev/null; then
-	step 'pnpm のグローバル'
-	pnpm_lines="$(pnpm outdated -g --format json 2> /dev/null |
-		jq -r 'to_entries[]? | "\(.key) \(.value.current) → \(.value.latest)"' 2> /dev/null)"
-	if [[ -n $pnpm_lines ]]; then
-		print -r -- "$pnpm_lines"
-		read -q '?最新版（メジャー更新を含む）に更新しますか? [y/N] '; print
-		[[ $REPLY == y ]] && pnpm update -g --latest
-	else
-		print '更新はありません'
-	fi
+if (( do_pnpm )); then
+	step 'pnpm のグローバル（pnpm update -g --latest）'
+	pnpm update -g --latest
 fi
 
 step '確認と通知の更新（brew-update-check --no-upgrade）'
