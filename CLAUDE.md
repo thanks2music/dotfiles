@@ -59,8 +59,8 @@ for example TablePlus, whose paid licence covers only versions up to 26.x.
 - `tools/brew-hold.sh sync` makes Homebrew match the list (run by `brew-up` first and by `setup.sh` after
   `brew bundle`): it `brew pin`s what is listed, `brew unpin`s anything pinned that is not, and with a
   bundle id also turns off the app's own Sparkle updater (`SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`).
-  If any line cannot be read, it warns and unpins nothing that run. Removing a package from the list does not
-  turn its app's updater back on. Run `brew-up` after editing the list (the daily check also reads the list,
+  If any line cannot be read, it warns and unpins nothing that run. Removing a cask from the list unpins it
+  and turns its app's updater back on (`defaults delete`; the bundle id is read from the cask's `.app`). Run `brew-up` after editing the list (the daily check also reads the list,
   so it skips a held package even before it is pinned).
 - Holding keeps the version installed; it cannot install an older one. On a new Mac `brew bundle` installs
   the latest, so reinstall the licensed version by hand (`setup.sh` warns).

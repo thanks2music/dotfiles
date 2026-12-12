@@ -124,10 +124,38 @@ sync() {
 		else
 			print "⚠️  brew unpin --$kind $name に失敗しました"
 			(( errors++ ))
+			continue
 		fi
+		[[ $kind == cask ]] && { restore_updater "$name" || (( errors++ )); }
 	done
 
 	(( errors == 0 && ! unreadable ))
+}
+
+# restore_updater <cask>: 保留をやめた cask のアプリで、止めていた自動更新（Sparkle）を戻す。
+# 一覧から消えた行の bundle id は分からないので、cask の .app から調べる。止まっていなければ何もしない。
+# 自分で更新するアプリは brew-up でも上げないので（HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS）、戻さないと誰も更新しない。
+restore_updater() {
+	local app dir bid key
+	local -a keys
+	app="$(brew info --cask --json=v2 "$1" 2> /dev/null | jq -r '[.casks[0].artifacts[]? | .app? // empty | .[] | strings][0] // empty')"
+	[[ -n $app ]] || return 0
+	for dir in /Applications ~/Applications; do
+		bid="$(defaults read "$dir/$app/Contents/Info" CFBundleIdentifier 2> /dev/null)" && break
+	done
+	[[ -n $bid ]] || return 0
+	for key in "${SPARKLE_KEYS[@]}"; do
+		[[ "$(defaults read "$bid" "$key" 2> /dev/null)" == 0 ]] && keys+=("$key")
+	done
+	(( $#keys )) || return 0
+	if (( dry )); then
+		print "アプリの自動更新を戻す予定: $bid（${(j:, :)keys}）"
+		return 0
+	fi
+	for key in "${keys[@]}"; do
+		defaults delete "$bid" "$key" || { print "⚠️  defaults delete $bid $key に失敗しました"; return 1; }
+	done
+	print "アプリの自動更新を戻しました: $bid（${(j:, :)keys}）"
 }
 
 case "${1:-}" in
