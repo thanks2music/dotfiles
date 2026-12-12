@@ -153,6 +153,7 @@ set_updater() {
 }
 
 # restore_updater <cask>: 保留をやめた cask のアプリで、止めていた自動更新を戻す。
+# キーが 0 なら保留中に止めたものとみなす（保留とは別に手で止めていた場合も戻る）。
 # 一覧から消えた行の bundle id は分からないので、cask の .app（target があればその名前）から調べる。
 # 自分で更新するアプリは brew-up でも上げないので（HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS）、戻さないと誰も更新しない。
 restore_updater() {
@@ -163,7 +164,10 @@ restore_updater() {
 	for dir in /Applications ~/Applications; do
 		bid="$(defaults read "$dir/${app:t}/Contents/Info" CFBundleIdentifier 2> /dev/null)" && break
 	done
-	[[ -n $bid ]] || return 0
+	if [[ -z $bid ]]; then
+		print "⚠️  $1 の $app が /Applications にも ~/Applications にも無いので、自動更新は戻していません"
+		return 0
+	fi
 	set_updater "$bid" on
 }
 
