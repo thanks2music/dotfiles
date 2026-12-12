@@ -28,6 +28,8 @@
 #     （リポジトリ直下の brew-hold。brew-up でも更新しないもの）専用で、brew-up が一覧に合わせて付け外しする。
 #   - 更新できない formula（Homebrew が無効にしたもの、pin したもの）と pin した cask は、
 #     自動更新と件数から外して参考として表示する。
+#   - アプリが自分で更新する cask（auto_updates true。ブラウザなど）は、HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1 で
+#     brew outdated から外し、件数に含めない。brew-up でも更新しない。
 #   - バッテリー駆動中は自動更新しない（通知だけ）。
 #   - asdf は「同じ系列の新しい版」だけを数える。nodejs と rust はメジャー、それ以外は
 #     メジャー.マイナーが同じ範囲。系列をまたぐ更新は意図して選ぶものなので数えない。

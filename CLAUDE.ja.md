@@ -72,7 +72,8 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
 - 自動で更新するのは **formula だけ**で、電源につながっている時に限る。`terraform` はプロジェクトで版を固定しているので
   対象外（`EXCLUDE`）。`brew-up` では更新する。代わりに `brew pin` を使わないこと（pin すると `brew-up` でも更新されない。
   pin は保留パッケージ専用で、`brew-up` は `brew-hold` に無い pin を外す）
-- それ以外（cask、`mas outdated`、`pnpm outdated -g`、asdf の同じ系列の新しい版）は通知だけ。通知先は macOS の通知センター、
+- それ以外（cask、`mas outdated`、`pnpm outdated -g`、asdf の同じ系列の新しい版）は通知だけ（自分で更新するアプリと
+  保留パッケージは数えない）。通知先は macOS の通知センター、
   Todoist の「Private 🎧」のタスク 1 件（`~/.airc.local` に `TODOIST_API_TOKEN` が必要）、`.zshrc` が
   `~/.cache/brew-update-check/motd` から表示する 1 行
 - ログ: `~/Library/Logs/brew-update-check/`。すぐ実行する:

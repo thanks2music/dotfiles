@@ -74,8 +74,8 @@ for example TablePlus, whose paid licence covers only versions up to 26.x.
   because projects pin it; `brew-up` still upgrades it. Do not `brew pin` instead — pinning
   also blocks `brew-up`, and pins belong to held packages (`brew-up` removes pins not in `brew-hold`).
 - Everything else (casks, `mas outdated`, `pnpm outdated -g`, same-series asdf releases) is
-  only reported, via macOS notification, one Todoist task in "Private 🎧" (needs
-  `TODOIST_API_TOKEN` in `~/.airc.local`), and a line printed by `.zshrc` from
+  only reported (self-updating apps and held packages are not counted), via macOS notification,
+  one Todoist task in "Private 🎧" (needs `TODOIST_API_TOKEN` in `~/.airc.local`), and a line printed by `.zshrc` from
   `~/.cache/brew-update-check/motd`.
 - Logs: `~/Library/Logs/brew-update-check/`. Run now:
   `launchctl kickstart gui/$(id -u)/com.thanks2music.brew-update-check` (no `-k`: it would kill a run in progress)
