@@ -228,6 +228,26 @@ function phase_brew_bundle {
 	fi
 }
 
+function phase_brew_hold {
+	# 保留パッケージ（リポジトリ直下の brew-hold）を brew pin し、アプリ自身の自動更新を止める。
+	# 保留できるのは「今の版のまま止める」ことだけ。新しい Mac では brew bundle が最新版を入れているので、
+	# ライセンスの範囲の版を手で入れ直すよう警告する。
+	command -v brew > /dev/null 2>&1 || {
+		warn "brew が無いため skip"
+		return 2
+	}
+	local tool="$dotfiles_dir/tools/brew-hold.sh" kind name reason
+	zsh "$tool" sync || {
+		fail "保留パッケージの反映の一部が失敗（zsh $tool sync --dry-run で確認）"
+		return 1
+	}
+	# bundle id が無い行は "-" なので、タブが続いて列がずれることはない。
+	while IFS=$'\t' read -r kind name _ reason; do
+		warn "保留 $kind $name（${reason:-理由なし}）: 新しい Mac では最新版が入っている。ライセンスの範囲の版を手で入れ直す"
+	done < <(zsh "$tool" list 2> /dev/null)
+	ok "保留パッケージを反映"
+}
+
 function phase_brewfile_global {
 	# `brew bundle --global` は ~/.Brewfile を読む。repo の Brewfile への symlink にして
 	# 「--global と --file= が別の内容を見る」状態を構造的になくす。
@@ -341,6 +361,7 @@ phase 'Setup Vim'                            phase_vim
 phase 'Setup Zed settings'                   phase_zed
 phase 'Setup Homebrew'                       phase_homebrew
 phase 'Install packages (Brewfile)'          phase_brew_bundle
+phase 'Hold packages (brew-hold)'            phase_brew_hold
 phase 'Link ~/.Brewfile'                     phase_brewfile_global
 phase 'Setup LaunchAgents'                   phase_launchd
 phase 'Setup avengers (private AI config)'   phase_avengers

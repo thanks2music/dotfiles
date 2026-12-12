@@ -24,8 +24,10 @@
 #     パスを参照しているため（例: 開いている nvim の $VIMRUNTIME）。掃除は brew-up の brew cleanup で行う。
 #   - terraform は自動更新しない（EXCLUDE）。プロジェクトの required_version や CI と版を
 #     揃えているため。通知には載り、brew-up では更新する。
-#     brew pin は使わない。pin すると brew-up でも更新されなくなる。
-#   - 更新できない formula（Homebrew が無効にしたもの、pin したもの）は、自動更新と件数から外して参考として表示する。
+#     terraform に brew pin は使わない。pin すると brew-up でも更新されなくなる。pin は保留パッケージ
+#     （リポジトリ直下の brew-hold。brew-up でも更新しないもの）専用で、brew-up が一覧に合わせて付け外しする。
+#   - 更新できない formula（Homebrew が無効にしたもの、pin したもの）と pin した cask は、
+#     自動更新と件数から外して参考として表示する。
 #   - バッテリー駆動中は自動更新しない（通知だけ）。
 #   - asdf は「同じ系列の新しい版」だけを数える。nodejs と rust はメジャー、それ以外は
 #     メジャー.マイナーが同じ範囲。系列をまたぐ更新は意図して選ぶものなので数えない。
@@ -144,7 +146,9 @@ for name line in ${(f)"$(jq -r '.formulae[]? | .name, "\(.name) \(.installed_ver
 	(( ${EXCLUDE[(Ie)${name##*/}]} )) && line+='（自動更新の対象外）'
 	formula_lines+=("$line")
 done
-cask_lines=(${(f)"$(jq -r '.casks[]? | "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"})
+cask_lines=(${(f)"$(jq -r '.casks[]? | select(.pinned | not) | "\(.name) \(.installed_versions | join(", ")) → \(.current_version)"' <<< "$outdated_json")"})
+# pin した cask は保留パッケージ（brew-hold）なので、brew-up でも更新しない。件数に含めると Todoist のタスクが完了にならない。
+pinned_casks=(${(f)"$(jq -r '.casks[]? | select(.pinned) | .name' <<< "$outdated_json")"})
 
 # 自動更新したもの = 更新を試みて、もう outdated に出てこないもの（outdated の取得に失敗した回は数えない）
 upgraded=0
@@ -213,6 +217,7 @@ summary="$STATE_DIR/summary.md"
 	section 'pnpm のグローバル — brew-up で更新' "${pnpm_lines[@]}"
 	section 'asdf — dot.tool-versions を書き換えて tools/asdf.sh を実行' "${asdf_lines[@]}"
 	section '参考: 更新できない formula（Homebrew が無効にしたもの・pin したもの。件数には含めない）' "${blocked[@]}"
+	section '参考: 保留している cask（brew-hold。件数には含めない）' "${pinned_casks[@]}"
 	if (( upgraded )); then
 		print; print "自動で更新した formula: $upgraded 件"
 	fi

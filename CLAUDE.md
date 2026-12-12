@@ -38,7 +38,24 @@ brew bundle install --file=~/dotfiles/Brewfile.mas        # Mac App Store apps (
 
 # Update everything by hand (Homebrew formulae + casks, App Store, pnpm globals)
 brew-up        # run from iTerm2, not Zed: cask upgrades quit running apps (Zed, Docker)
+brew-up -n     # --dry-run: brew update and the preview only, changes nothing
 ```
+
+`brew-up` first prints a preview of everything it would upgrade (old → new version) for Homebrew,
+the App Store and pnpm, then asks y/N for each of the three before upgrading anything.
+
+### Held packages (`brew-hold`)
+
+A **held package** (see `GLOSSARY.md`) is never upgraded, by `brew-up` or by the daily check:
+for example TablePlus, whose paid licence covers only versions up to 26.x.
+
+- List them in `brew-hold` at the repository root: `<formula|cask> <name> [<bundle id>]  # reason`.
+  The reason is shown in the preview; the repository is public, so keep it publishable.
+- `tools/brew-hold.sh sync` makes Homebrew match the list (run by `brew-up` first and by `setup.sh` after
+  `brew bundle`): it `brew pin`s what is listed, `brew unpin`s anything pinned that is not, and with a
+  bundle id also turns off the app's own Sparkle updater (`SUEnableAutomaticChecks` / `SUAutomaticallyUpdate`).
+- Holding keeps the version installed; it cannot install an older one. On a new Mac `brew bundle` installs
+  the latest, so reinstall the licensed version by hand (`setup.sh` warns).
 
 ### Update checks (LaunchAgent)
 
@@ -47,7 +64,7 @@ brew-up        # run from iTerm2, not Zed: cask upgrades quit running apps (Zed,
 
 - It auto-upgrades **formulae only**, and only on AC power. `terraform` is excluded (`EXCLUDE`)
   because projects pin it; `brew-up` still upgrades it. Do not `brew pin` instead — pinning
-  also blocks `brew-up`.
+  also blocks `brew-up`, and pins belong to held packages (`brew-up` removes pins not in `brew-hold`).
 - Everything else (casks, `mas outdated`, `pnpm outdated -g`, same-series asdf releases) is
   only reported, via macOS notification, one Todoist task in "Private 🎧" (needs
   `TODOIST_API_TOKEN` in `~/.airc.local`), and a line printed by `.zshrc` from
@@ -65,6 +82,7 @@ brew-up        # run from iTerm2, not Zed: cask upgrades quit running apps (Zed,
 - `bin/` → Executable scripts symlinked to `~/bin`
 - `config/` → Configuration files symlinked to `~/.config`
 - `tools/` → Helper scripts run by hand or by git (not linked to `~/bin`)
+- `brew-hold` → Held packages that `brew-up` and the daily check never upgrade (see above)
 - `launchd/` → LaunchAgent templates (`__HOME__` placeholder). `setup.sh` renders them into
   `~/Library/LaunchAgents` and loads them (generated, not symlinked: plists need absolute paths)
 - `.gitattributes` → Assigns a git clean filter to `config/zed/settings.json`

@@ -1,0 +1,118 @@
+#!/bin/zsh
+#
+# brew-hold.sh — 保留パッケージ（リポジトリ直下の brew-hold）を、Homebrew の pin とアプリの設定に反映する
+#
+#   使い方:
+#     zsh tools/brew-hold.sh list              # 一覧を「種類<TAB>名前<TAB>bundle id（無ければ -）<TAB>理由」で出す
+#     zsh tools/brew-hold.sh sync [--dry-run]  # 一覧に合わせて brew pin / unpin し、アプリ自身の自動更新を止める
+#
+#   brew-up（最初）と setup.sh（brew bundle の後）が呼ぶ。一覧が正で、両方向に合わせる:
+#     - 一覧にあるもの: brew pin する。bundle id があれば Sparkle の自動確認と自動インストールを止める
+#     - 一覧に無いのに pin されているもの: brew unpin する
+#   --dry-run は何も変えず、変える予定のものを表示する。何も変える必要が無ければ何も表示しない。
+#   一覧の書式の誤りと、入っていないパッケージは、警告して飛ばす（残りは続ける）。
+#
+#   Sparkle は、アプリの設定（自動確認・自動ダウンロード）をアプリの user defaults の
+#   SUEnableAutomaticChecks / SUAutomaticallyUpdate に保存する（https://sparkle-project.org/documentation/customization/）。
+#
+#   テスト用: BREW_HOLD_FILE に別の一覧のパスを渡せる。
+set -u
+setopt pipefail extendedglob
+
+readonly HOLD_FILE="${BREW_HOLD_FILE:-${0:A:h:h}/brew-hold}"
+readonly -a SPARKLE_KEYS=(SUEnableAutomaticChecks SUAutomaticallyUpdate)
+
+usage() { print -u2 'usage: brew-hold.sh list | sync [--dry-run]'; exit 2; }
+
+list() {
+	local raw line reason n=0
+	local -a f
+	[[ -r $HOLD_FILE ]] || { print -u2 "⚠️  保留パッケージの一覧が読めません: $HOLD_FILE"; return 1; }
+	while IFS= read -r raw || [[ -n $raw ]]; do
+		(( n++ ))
+		line=${raw%%\#*}
+		reason=''
+		[[ $raw == *\#* ]] && reason=${${raw#*\#}##[[:space:]]#}
+		f=(${=line})
+		(( $#f )) || continue
+		if [[ $f[1] != (formula|cask) ]] || (( $#f < 2 || $#f > 3 )); then
+			print -u2 "⚠️  brew-hold の $n 行目を読めないので飛ばします: $raw"
+			continue
+		fi
+		print -r -- "$f[1]"$'\t'"$f[2]"$'\t'"${f[3]:--}"$'\t'"${reason%%[[:space:]]#}"
+	done < "$HOLD_FILE"
+}
+
+sync() {
+	local dry=0 errors=0 e kind name bid reason key
+	local -a entries inst_f inst_c pin_f pin_c held_f held_c inst pins keys stale
+	[[ ${1:-} == --dry-run ]] && dry=1
+
+	entries=(${(f)"$(list)"}) || return 1
+	export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1
+	inst_f=(${(f)"$(brew list --formula -1)"}) || return 1
+	inst_c=(${(f)"$(brew list --cask -1)"}) || return 1
+	pin_f=(${(f)"$(brew list --pinned --formula)"}) || return 1
+	pin_c=(${(f)"$(brew list --pinned --cask)"}) || return 1
+
+	for e in "${entries[@]}"; do
+		IFS=$'\t' read -r kind name bid reason <<< "$e"
+		if [[ $kind == cask ]]; then
+			held_c+=("$name") inst=("${inst_c[@]}") pins=("${pin_c[@]}")
+		else
+			held_f+=("$name") inst=("${inst_f[@]}") pins=("${pin_f[@]}")
+		fi
+		if (( ! ${inst[(Ie)$name]} )); then
+			print "⚠️  保留の $kind $name は入っていないので飛ばします（未インストールか、名前の誤り）"
+			continue
+		fi
+
+		if (( ! ${pins[(Ie)$name]} )); then
+			if (( dry )); then
+				print "pin する予定: $name（保留）"
+			elif brew pin "--$kind" "$name"; then
+				print "pin しました: $name（保留）"
+			else
+				print "⚠️  brew pin --$kind $name に失敗しました"
+				(( errors++ ))
+			fi
+		fi
+
+		[[ $bid == - ]] && continue
+		keys=()
+		for key in "${SPARKLE_KEYS[@]}"; do
+			[[ "$(defaults read "$bid" "$key" 2> /dev/null)" == 0 ]] || keys+=("$key")
+		done
+		(( $#keys )) || continue
+		if (( dry )); then
+			print "アプリの自動更新を止める予定: $bid（${(j:, :)keys}）"
+			continue
+		fi
+		for key in "${keys[@]}"; do
+			defaults write "$bid" "$key" -bool false || { print "⚠️  defaults write $bid $key に失敗しました"; (( errors++ )); }
+		done
+		print "アプリの自動更新を止めました: $bid（${(j:, :)keys}）"
+	done
+
+	# 一覧に無いのに pin されているもの。一覧が正なので外す。
+	for name in "${pin_f[@]}"; do (( ${held_f[(Ie)$name]} )) || stale+=(formula "$name"); done
+	for name in "${pin_c[@]}"; do (( ${held_c[(Ie)$name]} )) || stale+=(cask "$name"); done
+	for kind name in "${stale[@]}"; do
+		if (( dry )); then
+			print "pin を外す予定: $name（brew-hold に無いため）"
+		elif brew unpin "--$kind" "$name"; then
+			print "pin を外しました: $name（brew-hold に無いため）"
+		else
+			print "⚠️  brew unpin --$kind $name に失敗しました"
+			(( errors++ ))
+		fi
+	done
+
+	(( errors == 0 ))
+}
+
+case "${1:-}" in
+	list) (( $# == 1 )) || usage; list ;;
+	sync) (( $# == 1 )) || [[ $# == 2 && $2 == --dry-run ]] || usage; sync "${@:2}" ;;
+	*) usage ;;
+esac
