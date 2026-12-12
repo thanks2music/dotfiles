@@ -145,7 +145,7 @@ set_updater() {
 		fi || {
 			print "⚠️  defaults で $bid の $key を変えられませんでした"
 			# 戻す側は、pin を外した後なので次の sync では対象にならない。手で戻す方法を出す。
-			[[ $mode == on ]] && print "   手で戻す: ${(j: && :)${keys/#/defaults delete $bid }}"
+			[[ $mode == on ]] && print "   手で戻す: ${(j: && :)${(@)keys/#/defaults delete $bid }}"
 			return 1
 		}
 	done
