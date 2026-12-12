@@ -44,6 +44,11 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
 `brew-up` は最初に、Homebrew・App Store・pnpm の更新するものを「今の版 → 新しい版」で一覧し（プレビュー）、
 3 つそれぞれについて y/N で確かめてから更新する。
 
+**自分で更新するアプリ**（`GLOSSARY.md` の Self-updating app。`auto_updates true` の cask。Chrome・Firefox など）は
+アプリに任せる。`brew-up` と毎日の確認は `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1` を付け、`brew outdated` と
+`brew upgrade` の対象から外す（Homebrew 7 は既定で、アプリの版が古ければこれも上げる）。プレビューには名前だけを出す。
+めったに起動しないアプリは、起動するまで古いままになる。
+
 ### 保留パッケージ（`brew-hold`）
 
 **保留パッケージ**（`GLOSSARY.md` の Held package）は、`brew-up` でも毎日の確認でも更新しない。

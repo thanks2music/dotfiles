@@ -106,6 +106,8 @@ if (( ! no_upgrade )); then
 	gtimeout 600 brew update --quiet || errors+=('brew update')
 fi
 export HOMEBREW_NO_AUTO_UPDATE=1
+# アプリが自分で更新する cask（auto_updates true。ブラウザなど）は brew-up でも上げないので、件数に含めない。
+export HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1
 
 outdated_json="$(brew outdated --json=v2)" || errors+=('brew outdated')
 

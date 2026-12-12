@@ -44,6 +44,11 @@ brew-up -n     # --dry-run: brew update and the preview only, changes nothing
 `brew-up` first prints a preview of everything it would upgrade (old → new version) for Homebrew,
 the App Store and pnpm, then asks y/N for each of the three before upgrading anything.
 
+A **self-updating app** (see `GLOSSARY.md`; a cask with `auto_updates true`, such as Chrome or Firefox) is left
+to the app: `brew-up` and the daily check set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1`, which takes it out of
+`brew outdated` and `brew upgrade` (Homebrew 7 otherwise upgrades it when the app is older than the cask).
+The preview lists only its name. An app that is rarely opened stays old until it is opened.
+
 ### Held packages (`brew-hold`)
 
 A **held package** (see `GLOSSARY.md`) is never upgraded, by `brew-up` or by the daily check:
