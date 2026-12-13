@@ -486,6 +486,12 @@ cmd_restore() {
 				continue
 			fi
 			[[ -n $cwd && -d $cwd ]] || cwd=$ppath
+			# ペインに打ち込む文字列になるので、手で書き換えた Snapshot でも ID の形 (UUID) 以外は送らない
+			if ! [[ $sid =~ ^[A-Za-z0-9-]+$ ]]; then
+				echo "$label: 飛ばす — session ID の形がおかしい ($sid)"
+				skipped=$((skipped + 1))
+				continue
+			fi
 			if grep -qxF "$sid" <<<"$running"; then
 				echo "$label: 飛ばす — $sid は既に開いている (別のペインか別の端末)  $title"
 				skipped=$((skipped + 1))
