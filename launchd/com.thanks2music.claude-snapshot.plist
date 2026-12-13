@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  bin/claude-snapshot save &#45;-auto を 15 分ごとに実行する LaunchAgent のテンプレート。
+  予定していない再起動 (macOS の自動アップデートなど) に備えて、tmux の Claude Code session を
+  Snapshot に残す。Claude Code が 1 つも無い時と、直前と同じ内容の時は何も書かない。
+
+  setup.sh の phase_launchd が __HOME__ を置き換えて ~/Library/LaunchAgents/ に生成し、
+  launchctl bootstrap で読み込む。plist には絶対パスが必要なので、symlink ではなく生成する。
+  ここを編集したら setup.sh を再実行する（bootout してから読み込み直す）。
+
+  - StartInterval: 900 秒ごと。スリープ中に来た回と、前の回が動いている間に来た回は飛ばされる
+    （launchd.plist(5)）。RunAtLoad は付けない: man が避けるよう書いており、ログインの直後は
+    Claude Code が動いていないので保存する物も無い
+  - ProcessType Background: 作業の邪魔をしないよう、CPU と I/O の優先度を下げる
+  - 標準出力: スクリプトは成功した時に何も出さないので、ここに残るのは失敗だけ。
+    ログのディレクトリが無いと launchd が起動に失敗するため、phase_launchd が先に作る
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.thanks2music.claude-snapshot</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__HOME__/bin/claude-snapshot</string>
+		<string>save</string>
+		<string>--auto</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>900</integer>
+	<key>WorkingDirectory</key>
+	<string>__HOME__</string>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>__HOME__/Library/Logs/claude-snapshot/launchd.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/claude-snapshot/launchd.log</string>
+</dict>
+</plist>

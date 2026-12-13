@@ -30,6 +30,14 @@ _Avoid_: separator, divider, split line
 A region that Claude Code opens at the right of its own screen, inside a single pane, to show the diff of the session's changes or a file whose path was clicked in the conversation. It takes width from the conversation but is not a pane: tmux knows nothing about it, and it is closed from Claude Code (its "← back" or ✕, or `Ctrl+x d`, a key the owner added to Claude Code's own key bindings).
 _Avoid_: pane (for this region), sidebar, split
 
+**Claude Code session**:
+One conversation with Claude Code, running in a pane. It has an ID of its own and can be reopened later with its history, in the same pane or another one; `/clear` starts a new one in the same pane. Several can run in the same project directory at once, one per pane.
+_Avoid_: session (alone: the main session is a tmux session), conversation (when the ID matters)
+
+**Snapshot**:
+A record of the main session's windows and panes, and of which Claude Code session each pane was running, taken so that the owner can reopen them all in their panes after restarting the Mac. The owner takes one before a planned restart; one is also taken regularly on its own, for a restart nobody planned. Reopening uses the newest snapshot taken before tmux last started.
+_Avoid_: backup, resurrect (that is a tmux plugin this does not use), session list
+
 ### Keyboard
 
 **Hyper**:

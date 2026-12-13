@@ -168,6 +168,10 @@ When it does not exist, it is built from the windows listed in `~/.tmux-main.loc
 When it exists, it is attached as it is. A second iTerm2 tab, Zed and VS Code stay plain zsh.
 See `GLOSSARY.md` for "main session" and "window" (the owner's "tab" is a tmux window).
 
+Before restarting the Mac, `claude-snapshot save` records the Claude Code session in each pane; after
+restarting, `claude-snapshot restore` reopens them in main (`--dry-run` first). See README.md and the
+header of `bin/claude-snapshot`. A LaunchAgent also saves every 15 minutes.
+
 ```bash
 # Attach to main (build it if missing); from inside tmux, switch to it
 t
