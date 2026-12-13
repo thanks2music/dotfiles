@@ -55,7 +55,8 @@ claude-snapshot list                # the snapshots, newest first
   run it now with `launchctl kickstart gui/$(id -u)/com.thanks2music.claude-snapshot`.
 - `restore` without a path picks the newest snapshot taken before tmux last started. It fills the main
   session that iTerm2 already built: windows are matched by name and panes by number, missing ones are
-  added, and only panes running a plain shell get `claude --resume`.
+  added, and only panes running a plain shell get `claude --resume`. A session that never got a message
+  has no transcript yet and cannot be resumed; it is marked "会話なし" (no conversation) and skipped.
 - Panes are matched to sessions by a `SessionStart` hook in `~/.claude/settings.json` (managed in
   avengers) that runs `claude-snapshot record`. A session started before the hook was added is looked up
   in Claude Code's own `~/.claude/sessions/<pid>.json`, which is undocumented, and is marked "推定" (estimated).
