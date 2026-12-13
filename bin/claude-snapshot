@@ -111,6 +111,7 @@ claude_ancestor() {
 	return 1
 }
 
+# SessionStart hook の stdout は Claude の context に足されるので、record は何も出力しない
 cmd_record() {
 	[[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]] || return 0
 	command -v jq >/dev/null 2>&1 || return 0
@@ -267,6 +268,9 @@ cmd_save() {
 	echo "保存した: $dir/$base.json"
 	echo "一覧:     $dir/$base.md"
 	echo "Claude Code session: $n_claude 件"
+	if ((n_claude == 0)); then
+		echo "claude-snapshot: Claude Code が 1 つも見つからない。動いているのに 0 件なら、ps の comm が claude でない (起動の仕方が違う) 可能性がある" >&2
+	fi
 	jq -r "$JQ_DEFS"'.windows[] as $w | $w.panes[] | select(.claude != null) |
 		"  \($w.session):\($w.index).\(.index) \($w.name)  \(.claude.session_id // "(ID 不明)")\(.claude | est)  \(.claude.title // "")"' \
 		"$dir/$base.json"
@@ -405,7 +409,7 @@ cmd_restore() {
 	fi
 	echo ""
 
-	local size=()
+	local size=() rows cols
 	if [[ -z ${TMUX:-} ]] && read -r rows cols < <(stty size 2>/dev/null) && [[ -n ${cols:-} ]]; then
 		size=(-x "$cols" -y "$rows")
 	fi
