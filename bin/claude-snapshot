@@ -60,11 +60,13 @@ die() {
 	exit 1
 }
 
+# -u: launchd の環境には LANG が無く、tmux は UTF-8 でない端末向けに、出力の制御文字 (区切りの \x1f) と
+# 日本語を _ に置き換えてしまう。-u で UTF-8 のまま出させる
 tm() {
 	if [[ -n $socket ]]; then
-		tmux -L "$socket" "$@"
+		tmux -u -L "$socket" "$@"
 	else
-		tmux "$@"
+		tmux -u "$@"
 	fi
 }
 
