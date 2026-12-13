@@ -1,0 +1,537 @@
+#!/bin/bash
+#
+# claude-snapshot: record every tmux pane and the Claude Code session running in it as a snapshot
+# (GLOSSARY.md), and reopen those sessions in their panes after the Mac restarts.
+#
+#   claude-snapshot save            save the current layout (by hand)
+#   claude-snapshot save --auto     run by launchd every 15 minutes. Writes nothing when no Claude Code
+#                                   is running or nothing changed since the last snapshot; deletes
+#                                   automatic snapshots older than 7 days
+#   claude-snapshot restore [--dry-run] [<snapshot>]
+#                                   reopen a snapshot. Without <snapshot>, the newest one taken by an
+#                                   earlier tmux server is used. --dry-run only shows what it would do
+#   claude-snapshot list            list the snapshots, newest first
+#   claude-snapshot record          run by the SessionStart hook (hook JSON on stdin); not for people
+#
+# Panes are matched to sessions by what `record` writes from the SessionStart hook (documented; it also
+# fires on /clear and /resume). A Claude Code started before the hook was added has no record, so it is
+# looked up in Claude Code's own ~/.claude/sessions/<pid>.json (undocumented) and listed as 推定
+# (estimated). Sessions are never guessed from the directory and the time: several can share a directory.
+#
+# restore fills the main session that bin/tmux-main builds when iTerm2 opens. Windows are matched by
+# name and panes by number, and only the missing ones are added. `claude --resume` is sent only to panes
+# running a plain shell: busy panes, and sessions already open somewhere, are skipped. Flags the session
+# was started with (--add-dir, --mcp-config, ...) are not restored by `claude --resume`.
+# tmux-resurrect is not used: it saves the command line (`claude`), not which conversation it was.
+#
+# Files, in ~/.claude/tmux-snapshots/ (CLAUDE_SNAPSHOT_DIR overrides):
+#   YYYY-MM-DD_HHMM.json / .md      snapshots saved by hand (kept)
+#   YYYY-MM-DD_HHMM-auto.json / .md automatic snapshots (deleted after 7 days)
+#   latest.json / latest.md         symlinks to the newest snapshot
+#   panes/                          the hook's records, one per tmux server socket and pane
+# CLAUDE_SNAPSHOT_TMUX_SOCKET makes it talk to the `tmux -L <name>` server instead (for testing).
+
+set -eu
+
+# launchd から起動されると PATH が最小なので、Homebrew の tmux と jq を見つけられるようにする
+PATH=$PATH:/opt/homebrew/bin:/usr/local/bin
+
+dir=${CLAUDE_SNAPSHOT_DIR:-$HOME/.claude/tmux-snapshots}
+panes_dir=$dir/panes
+claude_dir=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+socket=${CLAUDE_SNAPSHOT_TMUX_SOCKET:-}
+auto_keep_days=7
+SEP=$'\x1f'
+
+# jq の共通の定義: Snapshot の種類、Claude Code の件数、推定の印 (.claude に対して使う)
+JQ_DEFS='
+def kind_ja: if .kind == "auto" then "自動" else "手動" end;
+def n_claude: [.windows[].panes[] | select(.claude != null)] | length;
+def est: if .source == "estimated" then " (推定)" else "" end;
+'
+
+usage() {
+	sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+	exit 2
+}
+
+die() {
+	echo "claude-snapshot: $*" >&2
+	exit 1
+}
+
+tm() {
+	if [[ -n $socket ]]; then
+		tmux -L "$socket" "$@"
+	else
+		tmux "$@"
+	fi
+}
+
+need() {
+	local c
+	for c in "$@"; do
+		command -v "$c" >/dev/null 2>&1 || die "$c が見つからない"
+	done
+}
+
+# 以下の 2 つは `ps -axo pid=,ppid=,comm=` の一覧を読む。comm は 3 列目以降の全部
+# (パスに空白を含むことがある。例: Application Support)
+
+# ペインのシェル ($1) か、その子か孫にある claude の pid。record と save が同じ規則で
+# 「そのペインで動いている本人」を決める
+find_claude_pid() {
+	awk -v root="$1" '
+		{ pid = $1; parent[pid] = $2; $1 = $2 = ""; sub(/^ +/, ""); n = split($0, p, "/"); comm[pid] = p[n] }
+		END {
+			for (pid in parent) {
+				if (comm[pid] != "claude") continue
+				if (pid == root || parent[pid] == root || parent[parent[pid]] == root) { print pid; exit }
+			}
+		}' <<<"$2"
+}
+
+# 動いている claude の pid の一覧 (stdin の一覧から)
+claude_pids() {
+	awk '{ pid = $1; $1 = $2 = ""; sub(/^ +/, ""); n = split($0, p, "/"); if (p[n] == "claude") print pid }'
+}
+
+# ---------------------------------------------------------------------------
+# record: SessionStart hook から呼ばれる。hook を失敗させないよう、何があっても 0 で終わる。
+
+# 祖先で一番近い claude の pid (hook は claude → sh → このスクリプト の順に起動される)
+claude_ancestor() {
+	local pid=$PPID ppid comm i
+	for ((i = 0; i < 8; i++)); do
+		read -r ppid comm < <(ps -o ppid=,comm= -p "$pid" 2>/dev/null) || return 1
+		[[ ${comm##*/} == claude ]] && { echo "$pid"; return 0; }
+		[[ -z $ppid || $ppid -le 1 ]] && return 1
+		pid=$ppid
+	done
+	return 1
+}
+
+cmd_record() {
+	[[ -n ${TMUX:-} && -n ${TMUX_PANE:-} ]] || return 0
+	command -v jq >/dev/null 2>&1 || return 0
+	local sock claude_pid pane_pid file tmp
+	sock=${TMUX%%,*}
+	claude_pid=$(claude_ancestor) || return 0
+	# 書くのは、ペインで動いている本人の claude の hook の時だけ。その claude の中から起動された
+	# claude -p なども TMUX_PANE を受け継ぐので、そのまま書くと本人の記録を上書きしてしまう
+	pane_pid=$(tmux display-message -p -t "$TMUX_PANE" '#{pane_pid}' </dev/null 2>/dev/null) || return 0
+	[[ $(find_claude_pid "$pane_pid" "$(ps -axo pid=,ppid=,comm=)") == "$claude_pid" ]] || return 0
+	mkdir -p "$panes_dir"
+	file=$panes_dir/${sock##*/}_${TMUX_PANE#%}.json
+	tmp=$file.$$
+	# stdin の hook の JSON を読む。session_id が無ければ何も出さず (-e で失敗になり)、記録しない
+	if jq -ce --arg sock "$sock" --arg pane "$TMUX_PANE" --argjson pid "$claude_pid" \
+		'select((.session_id // "") != "") |
+		 {socket: $sock, pane_id: $pane, claude_pid: $pid, session_id, cwd, source, transcript_path, recorded_at: (now | todate)}' \
+		>"$tmp" 2>/dev/null; then
+		mv -f "$tmp" "$file"
+	else
+		rm -f "$tmp"
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# save
+
+# transcript から手動の名前、無ければ自動の名前を取る
+title_from_transcript() {
+	[[ -r $1 ]] || return 0
+	grep -hE '"type":"(custom-title|ai-title)"' "$1" 2>/dev/null |
+		jq -rs '(map(select(.type == "custom-title")) | last | .customTitle) //
+			(map(select(.type == "ai-title")) | last | .aiTitle) // empty' 2>/dev/null || true
+}
+
+# 1 ペイン分の Claude Code session を JSON で出す (Claude Code が無ければ null)
+pane_claude_json() {
+	local pane_id=$1 pane_pid=$2 pane_path=$3
+	local cpid rec sess rpid="" sid="" cwd="" src="" transcript="" title="" ssid="" scwd=""
+	cpid=$(find_claude_pid "$pane_pid" "$ps_table")
+	if [[ -z $cpid ]]; then
+		echo null
+		return
+	fi
+	rec=$panes_dir/${server_socket##*/}_${pane_id#%}.json
+	sess=$claude_dir/sessions/$cpid.json
+	# hook の記録は、同じ claude のプロセスが書いた物だけを信じる (ペインの id は tmux サーバーごとに使い回される)
+	if [[ -r $rec ]]; then
+		IFS=$SEP read -r rpid sid cwd transcript < <(jq -r '[.claude_pid, .session_id, .cwd, .transcript_path] |
+			map(. // "" | tostring) | join("\u001f")' "$rec" 2>/dev/null) || true
+		if [[ $rpid == "$cpid" && -n $sid ]]; then
+			src=hook
+		else
+			sid="" cwd="" transcript=""
+		fi
+	fi
+	if [[ -r $sess ]]; then
+		IFS=$SEP read -r ssid scwd title < <(jq -r '[.sessionId, .cwd, .name] |
+			map(. // "" | tostring | gsub("\n"; " ")) | join("\u001f")' "$sess" 2>/dev/null) || true
+		if [[ -z $sid && -n $ssid ]]; then
+			sid=$ssid cwd=$scwd src=estimated
+		fi
+	fi
+	if [[ -n $sid && -z $title ]]; then
+		[[ -n $transcript ]] || transcript=$(find "$claude_dir/projects" -maxdepth 2 -name "$sid.jsonl" 2>/dev/null | head -n 1)
+		title=$(title_from_transcript "$transcript")
+	fi
+	jq -cn --arg sid "$sid" --arg cwd "${cwd:-$pane_path}" --arg title "$title" --arg src "$src" --argjson pid "$cpid" '
+		if $sid == "" then {session_id: null, cwd: null, title: null, source: "unknown", pid: $pid}
+		else {session_id: $sid, cwd: $cwd, title: (if $title == "" then null else $title end), source: $src, pid: $pid} end'
+}
+
+render_markdown() {
+	jq -r "$JQ_DEFS"'
+		def esc: tostring | gsub("\\|"; "\\|") | gsub("\n"; " ");
+		"# Claude Code の Snapshot (\(.taken_at | fromdate | localtime | strftime("%Y-%m-%d %H:%M")), \(kind_ja))",
+		"",
+		"Claude Code session: \(n_claude) 件 / ペイン: \([.windows[].panes[]] | length) 件",
+		"開き直す: `claude-snapshot restore --dry-run` で確かめてから `claude-snapshot restore`",
+		"",
+		(.windows[] |
+			"## \(.session):\(.index) \(.name)",
+			"",
+			"| ペイン | ディレクトリ | Claude Code session | タイトル | 再開するコマンド |",
+			"|---|---|---|---|---|",
+			(.panes[] |
+				if .claude == null then
+					"| \(.index) | `\(.path | esc)` | (なし) | | |"
+				elif .claude.session_id == null then
+					"| \(.index) | `\(.path | esc)` | (ID 不明) | | |"
+				else
+					"| \(.index) | `\(.claude.cwd | esc)` | `\(.claude.session_id)`\(.claude | est) | \(.claude.title // "" | esc) | `cd \(.claude.cwd | @sh | esc) && claude --resume \(.claude.session_id)` |"
+				end),
+			"")'
+}
+
+# 自動の Snapshot で「同じ内容」かを比べるための形 (日時・種類・選択中のペイン・pid・タイトルを除く)
+normalize() {
+	jq -S 'del(.taken_at, .kind) | .windows[] |= del(.active) | .windows[].panes[] |= (del(.active) | if .claude then .claude |= del(.pid, .title) else . end)' "$@"
+}
+
+cmd_save() {
+	local auto=false kind=manual suffix=""
+	if [[ ${1:-} == --auto ]]; then
+		auto=true kind=auto suffix=-auto
+	fi
+	need tmux jq
+	if ! tm list-sessions >/dev/null 2>&1; then
+		$auto && exit 0
+		die "tmux サーバーが動いていない"
+	fi
+
+	local server_pid server_start
+	IFS=$SEP read -r server_socket server_pid server_start < <(tm display-message -p "#{socket_path}${SEP}#{pid}${SEP}#{start_time}")
+	ps_table=$(ps -axo pid=,ppid=,comm=)
+	mkdir -p "$dir"
+	if $auto; then
+		prune_auto
+	fi
+
+	# ペインごとに 1 行 (tmux の値と、Claude Code session の JSON)。JSON への組み立ては最後の jq 1 回で行う
+	local fmt s wi wn wl wa pi pid ppid ppath pa rows=""
+	fmt="#{session_name}${SEP}#{window_index}${SEP}#{window_name}${SEP}#{window_layout}${SEP}#{window_active}${SEP}#{pane_index}${SEP}#{pane_id}${SEP}#{pane_pid}${SEP}#{pane_current_path}${SEP}#{pane_active}"
+	while IFS=$SEP read -r -u 3 s wi wn wl wa pi pid ppid ppath pa; do
+		rows+="$s$SEP$wi$SEP$wn$SEP$wl$SEP$wa$SEP$pi$SEP$ppath$SEP$pa$SEP$(pane_claude_json "$pid" "$ppid" "$ppath")"$'\n'
+	done 3< <(tm list-panes -a -F "$fmt")
+
+	local snap n_claude
+	snap=$(jq -Rs --arg kind "$kind" --arg host "$(hostname -s)" --arg sock "$server_socket" \
+		--arg spid "$server_pid" --arg start "$server_start" '
+		split("\n") | map(select(length > 0) | split("\u001f") |
+			{s: .[0], wi: (.[1] | tonumber), wn: .[2], wl: .[3], wa: (.[4] == "1"),
+			 pane: {index: (.[5] | tonumber), path: .[6], active: (.[7] == "1"), claude: (.[8] | fromjson)}}) |
+		{version: 1, taken_at: (now | todate), kind: $kind, host: $host,
+		 tmux: {socket_path: $sock, server_pid: ($spid | tonumber), server_start_time: ($start | tonumber)},
+		 windows: (group_by([.s, .wi]) | map({session: .[0].s, index: .[0].wi, name: .[0].wn,
+			layout: .[0].wl, active: .[0].wa, panes: (map(.pane) | sort_by(.index))}))}' <<<"$rows")
+	n_claude=$(jq "$JQ_DEFS n_claude" <<<"$snap")
+	if $auto; then
+		((n_claude > 0)) || exit 0
+		if [[ -e $dir/latest.json ]] && [[ $(normalize "$dir/latest.json") == "$(normalize <<<"$snap")" ]]; then
+			exit 0
+		fi
+	fi
+
+	local base
+	base=$(date +%Y-%m-%d_%H%M)$suffix
+	jq . <<<"$snap" >"$dir/$base.json.tmp" && mv -f "$dir/$base.json.tmp" "$dir/$base.json"
+	render_markdown <"$dir/$base.json" >"$dir/$base.md"
+	ln -sfn "$base.json" "$dir/latest.json"
+	ln -sfn "$base.md" "$dir/latest.md"
+
+	$auto && exit 0
+	echo "保存した: $dir/$base.json"
+	echo "一覧:     $dir/$base.md"
+	echo "Claude Code session: $n_claude 件"
+	jq -r "$JQ_DEFS"'.windows[] as $w | $w.panes[] | select(.claude != null) |
+		"  \($w.session):\($w.index).\(.index) \($w.name)  \(.claude.session_id // "(ID 不明)")\(.claude | est)  \(.claude.title // "")"' \
+		"$dir/$base.json"
+	if jq -e '[.windows[].panes[].claude | select(. != null and .source == "estimated")] | length > 0' "$dir/$base.json" >/dev/null; then
+		echo "(推定) は hook を入れる前から動いている session で、Claude Code の内部ファイルから補った。再起動の前に一度 /exit して開き直すと確実になる"
+	fi
+	if jq -e '[.windows[].panes[].claude | select(. != null and .session_id == null)] | length > 0' "$dir/$base.json" >/dev/null; then
+		echo "claude-snapshot: ID が分からない Claude Code がある。そのペインは開き直せない" >&2
+	fi
+}
+
+# 7 日より古い自動の Snapshot を消す (latest が指す物は残す)。hook の記録は、書いた claude が
+# もう動いていない物だけを消す (記録は SessionStart の時にしか書かれないので、日数では決めない)
+prune_auto() {
+	local keep="" f rpid live
+	[[ -L $dir/latest.json ]] && keep=$(readlink "$dir/latest.json")
+	while IFS= read -r f; do
+		[[ ${f##*/} == "$keep" ]] && continue
+		rm -f "$f" "${f%.json}.md"
+	done < <(find "$dir" -maxdepth 1 -name '*-auto.json' -mtime +"$auto_keep_days" 2>/dev/null)
+	set -- "$panes_dir"/*.json
+	[[ -e $1 ]] || return 0
+	live=$(claude_pids <<<"$ps_table")
+	while IFS=$SEP read -r f rpid; do
+		if [[ -z $rpid ]] || ! grep -qxF "$rpid" <<<"$live"; then
+			rm -f "$f"
+		fi
+	done < <(jq -r '[input_filename, (.claude_pid // "" | tostring)] | join("\u001f")' "$@" 2>/dev/null)
+	return 0
+}
+
+# ---------------------------------------------------------------------------
+# list / restore
+
+# Snapshot のファイルを新しい順に出す
+snapshot_files() {
+	find "$dir" -maxdepth 1 -name '20*.json' 2>/dev/null | sort -r
+}
+
+current_server_start() {
+	tm display-message -p '#{start_time}' 2>/dev/null || true
+}
+
+cmd_list() {
+	need jq
+	local cur f files=()
+	cur=$(current_server_start)
+	while IFS= read -r f; do files+=("$f"); done < <(snapshot_files)
+	((${#files[@]} > 0)) || return 0
+	jq -r --arg cur "$cur" "$JQ_DEFS"'
+		"\(input_filename | sub(".*/"; ""))  \(kind_ja)  Claude Code \(n_claude) 件 / ペイン \([.windows[].panes[]] | length) 件\(if ($cur != "" and (.tmux.server_start_time | tostring) == $cur) then "  (いまの tmux サーバー)" else "" end)"' \
+		"${files[@]}"
+}
+
+# 引数が無ければ、いまの tmux サーバーより前のサーバーで取った最新の Snapshot を選ぶ
+choose_snapshot() {
+	local arg=${1:-} cur f
+	if [[ -n $arg ]]; then
+		for f in "$arg" "$dir/$arg" "$dir/$arg.json"; do
+			[[ -f $f ]] && { echo "$f"; return 0; }
+		done
+		die "Snapshot が見つからない: $arg"
+	fi
+	cur=$(current_server_start)
+	while IFS= read -r f; do
+		if [[ -z $cur ]] || [[ $(jq -r '.tmux.server_start_time' "$f") != "$cur" ]]; then
+			echo "$f"
+			return 0
+		fi
+	done < <(snapshot_files)
+	die "開き直せる Snapshot が無い (いまの tmux サーバーより前の物が無い。claude-snapshot list で確かめ、パスを渡す)"
+}
+
+is_shell() {
+	case ${1##*/} in
+	# reattach-to-user-namespace は default-command でシェルを包む (dot.tmux.conf)
+	zsh | -zsh | bash | -bash | fish | sh | -sh | reattach-to-use*) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+# 動いている Claude Code の session ID の一覧 (別のペインで二重に開かないため)。
+# 予定外の再起動の後は sessions/<pid>.json が残り、その pid を別のプロセスが使っていることがあるので、
+# 生きている claude の pid の物だけを見る
+running_session_ids() {
+	local live f sid
+	set -- "$claude_dir"/sessions/*.json
+	[[ -e $1 ]] || return 0
+	live=$(ps -axo pid=,ppid=,comm= | claude_pids)
+	while IFS=$SEP read -r f sid; do
+		f=${f##*/}
+		grep -qxF "${f%.json}" <<<"$live" && echo "$sid"
+	done < <(jq -r '[input_filename, (.sessionId // "")] | join("\u001f")' "$@" 2>/dev/null)
+	return 0
+}
+
+cmd_restore() {
+	local dry=false arg=""
+	while (($# > 0)); do
+		case $1 in
+		-n | --dry-run) dry=true ;;
+		-*) usage ;;
+		*) arg=$1 ;;
+		esac
+		shift
+	done
+	need tmux jq
+	local snap
+	snap=$(choose_snapshot "$arg")
+	local server_up=false
+	tm list-sessions >/dev/null 2>&1 && server_up=true
+
+	# tmux サーバーを落とした直後は、そのサーバーにいた Claude Code がまだ終わりきっていない。
+	# Snapshot の session が動いているように見える間は、最大 5 秒待ってから判定する
+	local running wanted i
+	wanted=$(jq -r '.windows[].panes[].claude.session_id // empty' "$snap")
+	for ((i = 0; i < 5; i++)); do
+		running=$(running_session_ids)
+		# wanted が空だと、空の行の pattern がすべての行に一致してしまうので先に抜ける
+		if [[ -z $wanted ]] || ! grep -qxF -f <(printf '%s\n' "$wanted") <<<"$running"; then
+			break
+		fi
+		sleep 1
+	done
+
+	$dry && echo "【確認だけ。何も変えない】"
+	echo "Snapshot: $snap"
+	jq -r "$JQ_DEFS"'"  \(.taken_at | fromdate | localtime | strftime("%Y-%m-%d %H:%M"))  \(kind_ja)  Claude Code \(n_claude) 件"' "$snap"
+	if $dry; then
+		local others
+		others=$(snapshot_files | grep -vxF "$snap" | head -n 4 | sed 's|.*/|    |')
+		if [[ -n $others ]]; then
+			echo "  ほかの候補 (新しい順。パスを渡すと選べる):"
+			echo "$others"
+		fi
+	fi
+	echo ""
+
+	local size=()
+	if [[ -z ${TMUX:-} ]] && read -r rows cols < <(stty size 2>/dev/null) && [[ -n ${cols:-} ]]; then
+		size=(-x "$cols" -y "$rows")
+	fi
+
+	local nwin w started=0 skipped=0
+	# 照合に使ったウィンドウ。Snapshot に同じ名前のウィンドウが 2 つあっても、同じ実ウィンドウを 2 回使わない
+	local used_windows=" "
+	nwin=$(jq '.windows | length' "$snap")
+	for ((w = 0; w < nwin; w++)); do
+		# 1 行目はウィンドウ、2 行目からはペイン。値は \x1f で区切る (空の値も残る)
+		local lines=() line sname widx wname wlayout npanes path0
+		while IFS= read -r line; do lines+=("$line"); done < <(jq -r --argjson w "$w" '.windows[$w] |
+			([.session, .index, .name, .layout, (.panes | length), .panes[0].path],
+			 (.panes[] | [.path, (.claude != null), (.claude.session_id // ""), (.claude.cwd // ""),
+				((.claude.title // "") + (if .claude.source == "estimated" then " (推定)" else "" end))])) |
+			map(tostring | gsub("\n"; " ")) | join("\u001f")' "$snap")
+		IFS=$SEP read -r sname widx wname wlayout npanes path0 <<<"${lines[0]}"
+		[[ -d $path0 ]] || path0=$HOME
+
+		# ウィンドウ: 同じ名前のウィンドウを使い、無ければ作る
+		local win_id="" have_session=false
+		$server_up && tm has-session -t "=$sname" 2>/dev/null && have_session=true
+		if $have_session; then
+			win_id=$(tm list-windows -t "=$sname" -F "#{window_id}${SEP}#{window_name}" |
+				awk -F "$SEP" -v n="$wname" -v used="$used_windows" '$2 == n && index(used, " " $1 " ") == 0 { print $1; exit }')
+		fi
+		local created_window=false
+		if [[ -n $win_id ]]; then
+			echo "■ $sname:$widx $wname — 既存のウィンドウを使う"
+		else
+			created_window=true
+			echo "■ $sname:$widx $wname — ウィンドウを作る"
+			if ! $dry; then
+				if ! $have_session; then
+					win_id=$(tm new-session -d -s "$sname" ${size[@]+"${size[@]}"} -n "$wname" -c "$path0" -P -F '#{window_id}')
+					server_up=true
+				else
+					win_id=$(tm new-window -d -t "=$sname:$widx" -n "$wname" -c "$path0" -P -F '#{window_id}' 2>/dev/null ||
+						tm new-window -d -t "=$sname:" -n "$wname" -c "$path0" -P -F '#{window_id}')
+				fi
+			fi
+		fi
+		[[ -n $win_id ]] && used_windows+="$win_id "
+
+		# ペイン: 番号の順に既存のペインを使い、足りない分を作る
+		local existing=() pl
+		if [[ -n $win_id ]]; then
+			while IFS= read -r pl; do existing+=("$pl"); done < <(tm list-panes -t "$win_id" -F "#{pane_id}${SEP}#{pane_current_command}")
+		fi
+		local p added=false
+		for ((p = 0; p < npanes; p++)); do
+			local ppath has_claude sid cwd title pane_id="" pcmd="" label fresh=$created_window
+			IFS=$SEP read -r ppath has_claude sid cwd title <<<"${lines[p + 1]}"
+			[[ -d $ppath ]] || ppath=$HOME
+			label="  ペイン $p"
+			# 作ったばかりのペインは素のシェル (fresh)。シェルが起動しきる前は、別のコマンド名に見えることがある
+			if ((p < ${#existing[@]})); then
+				IFS=$SEP read -r pane_id pcmd <<<"${existing[$p]}"
+			elif ! { $created_window && ((p == 0)); }; then
+				added=true fresh=true
+				label+=" (作る: $ppath)"
+				if ! $dry; then
+					local last
+					last=$(tm list-panes -t "$win_id" -F '#{pane_id}' | tail -n 1)
+					pane_id=$(tm split-window -d -t "$last" -c "$ppath" -P -F '#{pane_id}')
+					# 分割の繰り返しでペインが小さくなりすぎないよう、途中でも均等にする
+					tm select-layout -t "$win_id" tiled >/dev/null 2>&1 || true
+				fi
+			fi # 残りは --dry-run で、作るはずのウィンドウの最初のペイン
+
+			if [[ -z $sid ]]; then
+				if [[ $has_claude == true ]]; then
+					echo "$label: 飛ばす — 保存した時に session ID が分からなかった"
+					skipped=$((skipped + 1))
+				else
+					echo "$label: シェルのまま"
+				fi
+				continue
+			fi
+			[[ -n $cwd && -d $cwd ]] || cwd=$ppath
+			if grep -qxF "$sid" <<<"$running"; then
+				echo "$label: 飛ばす — $sid は既に開いている (別のペインか別の端末)  $title"
+				skipped=$((skipped + 1))
+				continue
+			fi
+			if ! $fresh && ! is_shell "$pcmd"; then
+				echo "$label: 飛ばす — ペインで $pcmd が動いている  ($sid $title)"
+				skipped=$((skipped + 1))
+				continue
+			fi
+			echo "$label: claude --resume $sid  ($cwd)  $title"
+			started=$((started + 1))
+			if ! $dry; then
+				tm send-keys -t "$pane_id" -l "cd -- $(printf '%q' "$cwd") && claude --resume $sid"
+				tm send-keys -t "$pane_id" Enter
+			fi
+		done
+
+		# 作り足したウィンドウとペインには、保存した時の並びを当てる (ペインの数が同じ時だけ)
+		if ! $dry && { $created_window || $added; }; then
+			if [[ $(tm list-panes -t "$win_id" | wc -l | tr -d ' ') == "$npanes" ]]; then
+				tm select-layout -t "$win_id" "$wlayout" >/dev/null 2>&1 || true
+			fi
+		fi
+	done
+
+	echo ""
+	if $dry; then
+		echo "claude を開く: $started 件 / 飛ばす: $skipped 件 (実行するには --dry-run を外す)"
+	else
+		echo "claude を開いた: $started 件 / 飛ばした: $skipped 件"
+		if [[ -z ${TMUX:-} ]]; then
+			echo "tmux に入るには: t"
+		fi
+	fi
+}
+
+# ---------------------------------------------------------------------------
+
+[[ $# -ge 1 ]] || usage
+sub=$1
+shift
+case $sub in
+record) cmd_record || true; exit 0 ;;
+save) cmd_save "$@" ;;
+restore) cmd_restore "$@" ;;
+list) cmd_list ;;
+*) usage ;;
+esac

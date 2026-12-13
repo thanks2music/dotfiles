@@ -37,6 +37,34 @@ Re-running is safe: phases that already completed report `ok`. It exits
 non-zero if any phase failed **or was skipped**, so read the summary rather than
 treating a non-zero exit as a failure on its own.
 
+## Claude Code sessions across a restart
+
+`bin/claude-snapshot` records which Claude Code session runs in each tmux pane (a **snapshot**, see
+[GLOSSARY.md](GLOSSARY.md)) and reopens them all after the Mac restarts.
+
+```
+claude-snapshot save                # before restarting: writes ~/.claude/tmux-snapshots/<date>.json and .md
+claude-snapshot restore --dry-run   # after restarting: shows which pane gets which session
+claude-snapshot restore             # reopens them with `claude --resume <id>` in the main session
+claude-snapshot list                # the snapshots, newest first
+```
+
+- A snapshot is also taken every 15 minutes by `launchd/com.thanks2music.claude-snapshot.plist`,
+  for a restart nobody planned. It writes nothing when no Claude Code is running or nothing changed,
+  and it deletes its own snapshots after 7 days. Failures go to `~/Library/Logs/claude-snapshot/`;
+  run it now with `launchctl kickstart gui/$(id -u)/com.thanks2music.claude-snapshot`.
+- `restore` without a path picks the newest snapshot taken before tmux last started. It fills the main
+  session that iTerm2 already built: windows are matched by name and panes by number, missing ones are
+  added, and only panes running a plain shell get `claude --resume`.
+- Panes are matched to sessions by a `SessionStart` hook in `~/.claude/settings.json` (managed in
+  avengers) that runs `claude-snapshot record`. A session started before the hook was added is looked up
+  in Claude Code's own `~/.claude/sessions/<pid>.json`, which is undocumented, and is marked "推定" (estimated).
+- `claude --resume` does not restore the flags a session was started with (`--add-dir`, `--mcp-config`, ...).
+  Pass them again by hand in that pane if it needs them.
+- tmux-resurrect is not used: it saves the command line (`claude`), not which conversation it was.
+- A snapshot taken while the Mac is shutting down can miss some panes. Check the counts with
+  `restore --dry-run` or `list`, and pass an older snapshot if needed.
+
 ## More
 
 Shell config layers, PATH order and version managers are covered in [CLAUDE.md](CLAUDE.md).
