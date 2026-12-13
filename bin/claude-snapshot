@@ -186,12 +186,14 @@ pane_claude_json() {
 		fi
 	fi
 	# hook の transcript_path は、会話が始まる前から決まっている (ファイルはまだ無い)
+	local has_transcript=false
 	if [[ -n $sid ]]; then
 		[[ -f $transcript ]] || transcript=$(find_transcript "$sid")
+		[[ -n $transcript ]] && has_transcript=true
 		[[ -n $title ]] || title=$(title_from_transcript "$transcript")
 	fi
 	jq -cn --arg sid "$sid" --arg cwd "${cwd:-$pane_path}" --arg title "$title" --arg src "$src" --argjson pid "$cpid" \
-		--argjson tr "$([[ -n $transcript ]] && echo true || echo false)" '
+		--argjson tr "$has_transcript" '
 		if $sid == "" then {session_id: null, cwd: null, title: null, source: "unknown", pid: $pid}
 		else {session_id: $sid, cwd: $cwd, title: (if $title == "" then null else $title end), source: $src, transcript: $tr, pid: $pid} end'
 }
