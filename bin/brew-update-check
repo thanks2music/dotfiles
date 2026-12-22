@@ -213,7 +213,7 @@ if (( $+commands[asdf] )) && [[ -r $HOME/.tool-versions ]]; then
 			[[ -n $github_token ]] && (( ${ASDF_GITHUB_API[(Ie)$tool]} )) && export GITHUB_API_TOKEN="$github_token"
 			gtimeout 120 "${noexc[@]}" asdf list all "$tool" "$prefix" < /dev/null
 		)"; then
-			print -r -- "asdf list all $tool $prefix が失敗した（原因は直前の行）"
+			print -r -- "asdf list all $tool $prefix が失敗した（原因は上のエラー出力。無ければ 120 秒の時間切れなど）"
 			errors+=("asdf list all $tool")
 			continue
 		fi
