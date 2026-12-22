@@ -30,6 +30,9 @@ fi
 # Path -------------------------------------------------------------------
 export TERM=xterm-256color
 export LANG=ja_JP.UTF-8
+# コマンドのメッセージ（git・svn など）だけ英語にする。日付や並び順は LANG の日本語のまま。
+# git 2.98.0 (Homebrew) に日本語訳が入り、git status が日本語になったため（2026-12-22）
+export LC_MESSAGES=en_US.UTF-8
 # XDG_CONFIG_HOME は dot.zshenv に移した（非対話の zsh にも要るため）
 export LS_COLORS='di=01;36'
 export GOPATH=$HOME/code
