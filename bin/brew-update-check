@@ -46,6 +46,7 @@ setopt pipefail
 #       足す前に `brew uses --installed <name>` と `brew deps <name>` が空であることを確かめる。
 readonly -a EXCLUDE=(terraform)
 typeset -rA ASDF_DEPTH=(nodejs 1 rust 1)   # 「同じ系列」とみなす版の桁数。書いていないものは 2（メジャー.マイナー）
+readonly -a ASDF_GITHUB_API=(bun rust)     # 版の一覧を api.github.com から取る plugin
 readonly TODOIST_PROJECT='Private 🎧'
 readonly TODOIST_LABEL='quick - 軽い'
 readonly TODOIST_TASK='Mac のパッケージを更新する'
@@ -194,7 +195,12 @@ if (( $+commands[pnpm] )); then
 	fi
 fi
 
+# ASDF_GITHUB_API の plugin は、認証なしだと 1 時間 60 回（同じ IP アドレスの合計）の制限に当たって失敗しうる。
+# gh のトークンを渡すと 5,000 回になる。第三者の plugin に渡すので、要るものだけに絞る。
+# トークンが取れなければ、認証なしのまま試す。
 asdf_lines=()
+github_token=''
+(( $+commands[gh] )) && github_token="$(gtimeout 10 "${noexc[@]}" gh auth token 2> /dev/null < /dev/null)"
 if (( $+commands[asdf] )) && [[ -r $HOME/.tool-versions ]]; then
 	while read -r tool ver _; do
 		[[ $tool != \#* && $ver =~ '^[0-9]+(\.[0-9]+)*$' ]] || continue   # 空行・コメント・system や ref:... は対象外
@@ -202,7 +208,12 @@ if (( $+commands[asdf] )) && [[ -r $HOME/.tool-versions ]]; then
 		# asdf latest は使わない。前方一致で 1.2 から 1.27.x を返し、python では 3.15.2 より 3.15.2t（free-threaded 版）を返す。
 		# 一覧から、同じ系列で数字とドットだけの版を選んで最大のものを取る。
 		# < /dev/null: このループは標準入力から .tool-versions を読んでいるので、子に食わせない。
-		if ! all="$(gtimeout 120 "${noexc[@]}" asdf list all "$tool" "$prefix" 2> /dev/null < /dev/null)"; then
+		# 標準エラー出力は捨てない。失敗の原因（回数制限の 403 など）をログに残すため。
+		if ! all="$(
+			[[ -n $github_token ]] && (( ${ASDF_GITHUB_API[(Ie)$tool]} )) && export GITHUB_API_TOKEN="$github_token"
+			gtimeout 120 "${noexc[@]}" asdf list all "$tool" "$prefix" < /dev/null
+		)"; then
+			print -r -- "asdf list all $tool $prefix が失敗した（原因は上のエラー出力。無ければ 120 秒の時間切れなど）"
 			errors+=("asdf list all $tool")
 			continue
 		fi
