@@ -17,6 +17,7 @@ Originally based on [shiwano/dotfiles](https://github.com/shiwano/dotfiles).
 | `config/*` | `~/.config/*` (symlink) | Alacritty, fish, ... |
 | `bin/*` | `~/bin/*` (symlink) | Small helper scripts |
 | `Brewfile*` | `~/.Brewfile` (core, symlink) | Homebrew bundles. `setup.sh` installs the core one; the rest are opt-in |
+| `iterm2/DynamicProfiles/` | `~/Library/Application Support/iTerm2/DynamicProfiles` (directory symlink) | The terminal profile (Homework). Edit the JSON, not iTerm2's settings window. See `docs/iterm2.md` |
 
 Machine-specific settings and secrets go in `*.local` files, which git ignores.
 

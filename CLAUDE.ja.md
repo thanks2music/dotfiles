@@ -88,6 +88,10 @@ brew-up -n     # --dry-run: brew update とプレビューだけを行い、何�
 - `config/` → `~/.config`にシンボリックリンクされる設定ファイル
 - `tools/` → 手で、または git から実行する補助スクリプト（`~/bin` にはリンクしない）
 - `brew-hold` → `brew-up` と毎日の確認で更新しない保留パッケージの一覧（上記を参照）
+- `iterm2/DynamicProfiles/` → ターミナルのプロファイル（Homework）を Dynamic Profile として置く。iTerm2 が止まっているときに、
+  `setup.sh` が `~/Library/Application Support/iTerm2/DynamicProfiles` をこのフォルダへの symlink にし、Homework を既定の
+  プロファイルにする。iTerm2 の設定画面での変更はファイルに保存されないので、JSON を直接直す
+  （`docs/iterm2.md` と `docs/adr/0001-iterm2-profile-as-dynamic-profile.md`）
 - `launchd/` → LaunchAgent のテンプレート（`__HOME__` を置き換える）。`setup.sh` が `~/Library/LaunchAgents` に
   生成して読み込む（plist には絶対パスが必要なので、symlink ではなく生成する）
 - `.gitattributes` → `config/zed/settings.json` に git の clean フィルタを割り当てる
