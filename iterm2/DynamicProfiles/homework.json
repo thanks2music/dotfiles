@@ -1,0 +1,197 @@
+{
+  "Profiles": [
+    {
+      "Name": "Homework",
+      "Guid": "A16EB612-9386-42E6-9F28-018F87E496BA",
+      "ASCII Anti Aliased": true,
+      "Ambiguous Double Width": false,
+      "Ansi 0 Color": {
+        "Green Component": 0.0,
+        "Red Component": 0.0,
+        "Blue Component": 0.0
+      },
+      "Ansi 1 Color": {
+        "Green Component": 0.3340601921081543,
+        "Red Component": 0.9783921837806702,
+        "Blue Component": 0.3731897473335266
+      },
+      "Ansi 10 Color": {
+        "Green Component": 0.7345739006996155,
+        "Red Component": 0.20644789934158325,
+        "Blue Component": 0.6024122834205627
+      },
+      "Ansi 11 Color": {
+        "Green Component": 1.0,
+        "Red Component": 1.0,
+        "Blue Component": 0.3333333432674408
+      },
+      "Ansi 12 Color": {
+        "Green Component": 0.6151015758514404,
+        "Red Component": 0.34518492221832275,
+        "Blue Component": 0.9642278552055359
+      },
+      "Ansi 13 Color": {
+        "Green Component": 0.33560800552368164,
+        "Red Component": 0.905914306640625,
+        "Blue Component": 0.5986875295639038
+      },
+      "Ansi 14 Color": {
+        "Green Component": 0.47289443016052246,
+        "Red Component": 0.22359341382980347,
+        "Blue Component": 0.7361961007118225
+      },
+      "Ansi 15 Color": {
+        "Green Component": 1.0,
+        "Red Component": 1.0,
+        "Blue Component": 1.0
+      },
+      "Ansi 2 Color": {
+        "Green Component": 0.6897176504135132,
+        "Red Component": 0.12836624681949615,
+        "Blue Component": 0.5378691554069519
+      },
+      "Ansi 3 Color": {
+        "Green Component": 0.9417096376419067,
+        "Red Component": 0.994373619556427,
+        "Blue Component": 0.16376425325870514
+      },
+      "Ansi 4 Color": {
+        "Green Component": 0.6151015758514404,
+        "Red Component": 0.34518492221832275,
+        "Blue Component": 0.9642278552055359
+      },
+      "Ansi 5 Color": {
+        "Green Component": 0.30290430784225464,
+        "Red Component": 0.5794405341148376,
+        "Blue Component": 0.5849725008010864
+      },
+      "Ansi 6 Color": {
+        "Green Component": 0.6200031638145447,
+        "Red Component": 0.11962155997753143,
+        "Blue Component": 0.9057307243347168
+      },
+      "Ansi 7 Color": {
+        "Green Component": 0.7333333492279053,
+        "Red Component": 0.7333333492279053,
+        "Blue Component": 0.7333333492279053
+      },
+      "Ansi 8 Color": {
+        "Green Component": 0.3333333333333333,
+        "Red Component": 0.3333333333333333,
+        "Blue Component": 0.3333333333333333
+      },
+      "Ansi 9 Color": {
+        "Green Component": 0.5481804609298706,
+        "Red Component": 0.9811862111091614,
+        "Blue Component": 0.5603805184364319
+      },
+      "BM Growl": true,
+      "Background Color": {
+        "Green Component": 0.158577561378479,
+        "Red Component": 0.11305703222751617,
+        "Blue Component": 0.21506212651729584
+      },
+      "Background Image Location": "~/Library/CloudStorage/Dropbox/dotfiles/wallpaper/daft-punk-27042-1920x1080.jpg",
+      "Background Image Mode": 3,
+      "Badge Color": {
+        "Red Component": 1.0,
+        "Color Space": "sRGB",
+        "Blue Component": 0.0,
+        "Alpha Component": 0.5,
+        "Green Component": 0.14910030364990234
+      },
+      "Blend": 0.09949475364963503,
+      "Blinking Cursor": false,
+      "Blur": false,
+      "Bold Color": {
+        "Green Component": 1.0,
+        "Red Component": 1.0,
+        "Blue Component": 1.0
+      },
+      "Character Encoding": 4,
+      "Close Sessions On End": true,
+      "Columns": 80,
+      "Command": "",
+      "Cursor Color": {
+        "Green Component": 0.7333333492279053,
+        "Red Component": 0.7333333492279053,
+        "Blue Component": 0.7333333492279053
+      },
+      "Cursor Guide Color": {
+        "Red Component": 0.7021402716636658,
+        "Color Space": "sRGB",
+        "Blue Component": 1.0,
+        "Alpha Component": 0.25,
+        "Green Component": 0.9268137812614441
+      },
+      "Cursor Text Color": {
+        "Green Component": 1.0,
+        "Red Component": 1.0,
+        "Blue Component": 1.0
+      },
+      "Custom Command": "No",
+      "Custom Directory": "No",
+      "Disable Window Resizing": true,
+      "Flashing Bell": false,
+      "Foreground Color": {
+        "Green Component": 1.0,
+        "Red Component": 1.0,
+        "Blue Component": 1.0
+      },
+      "Horizontal Spacing": 1.0,
+      "Icon": 0,
+      "Idle Code": 0,
+      "Jobs to Ignore": [
+        "rlogin",
+        "ssh",
+        "slogin",
+        "telnet"
+      ],
+      "Keyboard Map": {},
+      "Link Color": {
+        "Red Component": 0.0,
+        "Color Space": "sRGB",
+        "Blue Component": 0.7342270612716675,
+        "Alpha Component": 1.0,
+        "Green Component": 0.3591529428958893
+      },
+      "Mouse Reporting": true,
+      "Non Ascii Font": "Monaco 12",
+      "Non-ASCII Anti Aliased": true,
+      "Normal Font": "HackNF-Regular 16",
+      "Option Key Sends": 0,
+      "Prompt Before Closing 2": false,
+      "Right Option Key Sends": 0,
+      "Rows": 25,
+      "Screen": -1,
+      "Scrollback Lines": 1000,
+      "Selected Text Color": {
+        "Green Component": 0.0,
+        "Red Component": 0.0,
+        "Blue Component": 0.0
+      },
+      "Selection Color": {
+        "Green Component": 0.8353000283241272,
+        "Red Component": 0.7098000049591064,
+        "Blue Component": 1.0
+      },
+      "Send Code When Idle": false,
+      "Shortcut": "",
+      "Show Rich Tab Content": false,
+      "Silence Bell": false,
+      "Sync Title": false,
+      "Tags": [],
+      "Terminal Type": "xterm-256color",
+      "Transparency": 0.0,
+      "Triggers": [],
+      "Unlimited Scrollback": false,
+      "Use Bold Font": true,
+      "Use Bright Bold": true,
+      "Use Italic Font": true,
+      "Use Non-ASCII Font": false,
+      "Vertical Spacing": 1.0,
+      "Visual Bell": true,
+      "Window Type": 0
+    }
+  ]
+}

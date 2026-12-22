@@ -147,6 +147,49 @@ function phase_zed {
 		warn "git の clean フィルタを登録できなかった（Zed の設定は使える。差分にノイズが出るだけ）"
 }
 
+function phase_iterm2 {
+	if [ "$(uname)" != "Darwin" ]; then
+		info "macOS ではないため skip"
+		return 0
+	fi
+	# iTerm2 のプロファイルは Dynamic Profile として iterm2/DynamicProfiles/ で管理する（docs/adr/0001）。
+	# フォルダごと張る。ファイル単位の symlink だと、置き換え型の保存の 2 回目から iTerm2 が気付かない（docs/iterm2.md）。
+	local src="$dotfiles_dir/iterm2/DynamicProfiles"
+	local dest="$HOME/Library/Application Support/iTerm2/DynamicProfiles"
+	local running=0
+	pgrep -xq iTerm2 && running=1
+	if [ "$running" = 1 ] && [ "$(readlink "$dest" 2> /dev/null)" != "$src" ]; then
+		# 起動中の iTerm2 は、消えたフォルダをすぐ作り直す。張り替えても、再起動するまで読み込まない。
+		warn "iTerm2 が起動中のため、$dest を張り替えていない。iTerm2 を終了して本スクリプトを再実行してください"
+		return 2
+	fi
+	if [ -d "$dest" ] && [ ! -L "$dest" ] && [ -n "$(ls -A "$dest")" ]; then
+		warn "$dest にあったファイルは退避先に移り、iTerm2 は読まなくなる。必要なら iterm2/DynamicProfiles/ に移す"
+	fi
+	mkdir -p "$(dirname "$dest")" || return 1
+	link "$src" "$dest" || return 1
+
+	# 既定のプロファイルは Dynamic Profile のファイルに書けず、iTerm2 の設定（plist）にしか持てない。
+	local guid current domain=com.googlecode.iterm2
+	guid="$(plutil -extract Profiles.0.Guid raw -o - "$src/homework.json")" || return 1
+	current="$(defaults read "$domain" 'Default Bookmark Guid' 2> /dev/null || true)"
+	if [ "$current" = "$guid" ]; then
+		ok "既定のプロファイルは Homework"
+		return 0
+	fi
+	# 起動中のアプリの設定を defaults で書き換えると、アプリが気付かずに上書きすることがある（man defaults）。
+	if [ "$running" = 1 ]; then
+		warn "iTerm2 が起動中のため、既定のプロファイルを設定していない"
+		cat <<-EOS
+		       iTerm2 の 設定 > プロファイル で Homework を選び、
+		       「その他のアクション > デフォルトに設定」を行ってください（または iTerm2 を終了して本スクリプトを再実行）
+		EOS
+		return 2
+	fi
+	defaults write "$domain" 'Default Bookmark Guid' -string "$guid" || return 1
+	info "既定のプロファイルを Homework にした"
+}
+
 function phase_homebrew {
 	if [ "$(uname)" != "Darwin" ]; then
 		info "macOS ではないため skip"
@@ -359,6 +402,7 @@ phase 'Setup dotfiles'                       phase_dotfiles
 phase 'Setup dotfiles (.example)'            phase_examples
 phase 'Setup Vim'                            phase_vim
 phase 'Setup Zed settings'                   phase_zed
+phase 'Setup iTerm2 profile'                 phase_iterm2
 phase 'Setup Homebrew'                       phase_homebrew
 phase 'Install packages (Brewfile)'          phase_brew_bundle
 phase 'Hold packages (brew-hold)'            phase_brew_hold

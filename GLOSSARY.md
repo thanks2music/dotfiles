@@ -38,6 +38,10 @@ _Avoid_: session (alone: the main session is a tmux session), conversation (when
 A record of the main session's windows and panes, and of which Claude Code session each pane was running, taken so that the owner can reopen them all in their panes after restarting the Mac. The owner takes one before a planned restart; one is also taken regularly on its own, for a restart nobody planned. Reopening uses the newest snapshot taken before tmux last started.
 _Avoid_: backup, resurrect (that is a tmux plugin this does not use), session list
 
+**Terminal profile**:
+The iTerm2 settings that decide how a terminal window looks (colours, font, background image), named Homework and kept in this repository. It is not a browser profile, which opens a web page in the window instead of a shell.
+_Avoid_: Default (the name iTerm2 gives its own built-in profile), theme, profile (alone)
+
 ### Keyboard
 
 **Hyper**:

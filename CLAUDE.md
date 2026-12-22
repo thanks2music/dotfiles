@@ -92,6 +92,10 @@ for example TablePlus, whose paid licence covers only versions up to 26.x.
 - `config/` → Configuration files symlinked to `~/.config`
 - `tools/` → Helper scripts run by hand or by git (not linked to `~/bin`)
 - `brew-hold` → Held packages that `brew-up` and the daily check never upgrade (see above)
+- `iterm2/DynamicProfiles/` → The terminal profile (Homework) as a Dynamic Profile. While iTerm2 is not running,
+  `setup.sh` symlinks `~/Library/Application Support/iTerm2/DynamicProfiles` to this directory and makes Homework the
+  default profile. Changes made in iTerm2's settings window are not saved to the file: edit the JSON
+  (see `docs/iterm2.md` and `docs/adr/0001-iterm2-profile-as-dynamic-profile.md`)
 - `launchd/` → LaunchAgent templates (`__HOME__` placeholder). `setup.sh` renders them into
   `~/Library/LaunchAgents` and loads them (generated, not symlinked: plists need absolute paths)
 - `.gitattributes` → Assigns a git clean filter to `config/zed/settings.json`
