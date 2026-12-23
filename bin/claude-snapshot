@@ -11,6 +11,10 @@
 #                                   reopen a snapshot. Without <snapshot>, the newest one taken by an
 #                                   earlier tmux server is used. --dry-run only shows what it would do
 #   claude-snapshot list            list the snapshots, newest first
+#   claude-snapshot transcript <pane id>
+#                                   print the transcript path of the session running in a pane (for
+#                                   bin/tmux-open-md). Prints nothing when the session has no conversation
+#                                   yet; fails when the pane has no Claude Code session it can identify
 #   claude-snapshot record          run by the SessionStart hook (hook JSON on stdin); not for people
 #
 # Panes are matched to sessions by what `record` writes from the SessionStart hook (documented; it also
@@ -54,7 +58,7 @@ def no_conv: if .transcript == false then " (会話なし)" else "" end;
 '
 
 usage() {
-	sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+	sed -n '6,17p' "$0" | sed 's/^# \{0,1\}//' >&2
 	exit 2
 }
 
@@ -196,6 +200,20 @@ pane_claude_json() {
 		--argjson tr "$has_transcript" '
 		if $sid == "" then {session_id: null, cwd: null, title: null, source: "unknown", pid: $pid}
 		else {session_id: $sid, cwd: $cwd, title: (if $title == "" then null else $title end), source: $src, transcript: $tr, pid: $pid} end'
+}
+
+cmd_transcript() {
+	[[ $# -eq 1 ]] || usage
+	need tmux jq
+	local pane_id=$1 pane_pid pane_path sid
+	# server_socket と ps_table は pane_claude_json が読む
+	IFS=$SEP read -r server_socket pane_pid pane_path < <(tm display-message -p -t "$pane_id" \
+		"#{socket_path}${SEP}#{pane_pid}${SEP}#{pane_current_path}" 2>/dev/null) || true
+	[[ -n $pane_pid ]] || die "ペインが見つからない: $pane_id"
+	ps_table=$(ps -axo pid=,ppid=,comm=)
+	sid=$(pane_claude_json "$pane_id" "$pane_pid" "$pane_path" | jq -r '.session_id // empty')
+	[[ -n $sid ]] || die "Claude Code session を特定できない: $pane_id"
+	find_transcript "$sid"
 }
 
 render_markdown() {
@@ -568,5 +586,6 @@ record) cmd_record || true; exit 0 ;;
 save) cmd_save "$@" ;;
 restore) cmd_restore "$@" ;;
 list) cmd_list ;;
+transcript) cmd_transcript "$@" ;;
 *) usage ;;
 esac
